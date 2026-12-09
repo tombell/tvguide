@@ -21,6 +21,8 @@ const CLOSE_FALLBACK_MS = 3000;
 const NOW_TAG_W = 96; // the width of the current-time tag on the ruler
 
 const nowS = () => Math.floor(Date.now() / 1000);
+// a gap says why it's empty: the schedule is still loading, couldn't be read, or has nothing there
+const GAP_LABEL = { loaded: 'No information', failed: 'Couldn’t load', pending: 'Loading…' };
 const GAP_TEXT = {
   loaded: 'The TV has no guide data for this time.',
   failed: 'Couldn’t read this channel’s schedule; it will be tried again shortly.',
@@ -97,8 +99,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * PPS);
         if (width < 2) continue;
         const cls = 'cell' + (x.p ? '' : ' gap') + (x.p && x.start <= t && x.end > t ? ' live' : '') + (i === fi ? ' focus' : '') + (x.start < ws ? ' cut' : '');
-        // a gap far ahead of a schedule not read yet is left blank rather than called empty
-        const title = x.p ? escapeHtml(x.p.title) : tuner.scheduleState(c.id) === 'pending' && x.start >= t + 3600 ? '' : 'No information';
+        const title = x.p ? escapeHtml(x.p.title) : GAP_LABEL[tuner.scheduleState(c.id)];
         const time = x.p && width > 160 ? '<span class="time">' + clock(x.start) + '–' + clock(x.end) + '</span>' : '';
         const elapsed = x.p && x.start <= t && x.end > t ? '<i class="elapsed" style="width:' + Math.round((t - Math.max(x.start, ws)) * PPS) + 'px"></i>' : '';
         html += '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px"><span class="title">' + title + '</span>' + time + elapsed + '</div>';

@@ -78,8 +78,9 @@ HTML string (a few dozen elements), so there's no per-element state to keep in s
   answering). OK retries. The screen doesn't retry on its own.
 - **Errors with channels:** the guide stays usable, and the footer says programme data is unavailable.
 - **Every 30 s while visible:** move the window forward if the half hour has passed, redraw, and refresh stale data.
-- **Gaps:** a gap's text says whether the channel's schedule was read and has nothing there, couldn't be read (retried
-  shortly), or is still loading.
+- **Gaps:** a gap says *Loading…* while the channel's schedule is being read, *Couldn’t load* if reading it failed
+  (retried shortly), and *No information* only when the schedule was read and has nothing there. The details panel
+  says the same at more length.
 - **`visibilitychange`:** when hidden, stop the interval and schedule loading. Catch up when shown again.
 - **`webOSRelaunch`** (opened again while running, from Hearth or the Guide button; needs `handlesRelaunch` in
   `appinfo.json`): back to now.
