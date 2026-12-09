@@ -4,10 +4,16 @@
 //
 //   channels    luna://com.webos.service.iepg/getChannelList (channelMode ["Tuner"]). The reply is rows (values) plus the
 //               column of each field (names), so columns are looked up, never assumed.
-//   programmes  luna://com.webos.epgdb/find, kinds ...programPF:4 (now and next for every channel, one or two calls) and
-//               ...programSCH:4 (the schedule). epgdb only answers com.webos.service.iepg, returns at most 500 rows a call
-//               (more with the `next` page key) and can only select by signalChannelId: no time range. The whole schedule
-//               is some 30000 rows, so it's read per channel, when that channel is on screen, and kept for half an hour.
+//   programmes  from two sources, merged:
+//               - LG's guide service, as LG's own guide reads it: luna://com.webos.service.iepg/getCurrentNextEventList
+//                 (now and next, every channel in one call) and getEventList (one channel's schedule). It combines LG's
+//                 online listings with broadcast data, so it's complete straight after the TV starts, but online data
+//                 only reaches some 12 hours ahead. Asked by LG channelId, with the range in the TV's local time.
+//               - The broadcast database, luna://com.webos.epgdb/find, kinds ...programPF:4 (now and next) and
+//                 ...programSCH:4 (schedules, which can run days ahead once the aerial has filled them). It returns at
+//                 most 500 rows a call (more with the `next` page key) and selects by signalChannelId only.
+//               Both only answer com.webos.service.iepg. Schedules are read per channel, when that channel is on screen,
+//               and kept for half an hour. Either source may fail or be empty; only both failing is an error.
 // Channels and programmes are joined by signalChannelId. Times are seconds since 1970 (UTC).
 
 import { IEPG, isLogoPath, NotWebOSError, RootUnavailableError, type Luna, type LunaReply } from './bridge.ts';
@@ -20,6 +26,7 @@ const RETRY_MS = 60 * 1000; // a refusing service isn't asked again on every key
 const BEFORE_S = 2 * 3600; // programmes that ended more than 2 hours ago are dropped
 const AFTER_S = 72 * 3600;
 const DESCRIPTION_MAX = 600;
+const ZONE_S = 14 * 3600; // iepg takes local times: a range widened by the largest UTC offset covers any time zone
 
 export interface Channel {
   id: string; // signalChannelId: what programmes are joined by
@@ -95,20 +102,35 @@ export function parseProgramme(p: Record<string, unknown>, from: number, to: num
     end,
     title: String(p.programName),
     desc: String(p.description || '').slice(0, DESCRIPTION_MAX),
-    genre: String(p.genre || ''),
+    genre: String(p.genre || p.oGenreName || ''),
   };
 }
 
-/** Lists of several kinds -> one list, one programme per start time, by start. */
+/** Seconds since 1970 -> "YYYY,MM,DD,hh,mm,ss" in UTC, the TV's own format. */
+export function formatTime(s: number): string {
+  const d = new Date(s * 1000);
+  const two = (n: number) => (n < 10 ? '0' : '') + n;
+  return [d.getUTCFullYear(), two(d.getUTCMonth() + 1), two(d.getUTCDate()), two(d.getUTCHours()), two(d.getUTCMinutes()), two(d.getUTCSeconds())].join(',');
+}
+
+/** Lists from sources in order of preference -> one list by start. A programme that a preferred source already has,
+ *  at the same start or mostly overlapping (sources can disagree by a minute or two), is left out. */
 export function merge(lists: Programme[][]): Programme[] {
-  const seen: Record<number, boolean> = {};
   const out: Programme[] = [];
-  for (const l of lists)
-    for (const x of l)
-      if (!seen[x.start]) {
-        seen[x.start] = true;
-        out.push(x);
+  lists.forEach(l => {
+    const kept = out.length; // compare with what earlier sources gave, not with this source's own neighbours
+    for (const x of l) {
+      let dup = false;
+      for (let i = 0; i < kept && !dup; i++) {
+        const y = out[i];
+        const overlap = Math.min(x.end, y.end) - Math.max(x.start, y.start);
+        dup = x.start === y.start || overlap * 2 > x.end - x.start;
       }
+      // within one source, the same start twice is one programme
+      for (let i = kept; i < out.length && !dup; i++) dup = out[i].start === x.start;
+      if (!dup) out.push(x);
+    }
+  });
   return out.sort((a, b) => a.start - b.start);
 }
 
@@ -189,7 +211,8 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   };
 
   // every row of a query, page by page (the page key goes back in the query)
-  async function rows(query: object, each: (p: Record<string, unknown>) => void) {
+  async function rows(query: object): Promise<Record<string, unknown>[]> {
+    const all: Record<string, unknown>[] = [];
     let page = '';
     for (let i = 0; i < MAX_PAGES; i++) {
       const q: Record<string, unknown> = Object.assign({ limit: PAGE }, query);
@@ -197,14 +220,15 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       const r = await ask('luna://com.webos.epgdb/find', { query: q });
       if (!r || r.returnValue === false) throw new Error((r && r.errorText) || 'epgdb gave no answer');
       const results = (Array.isArray(r.results) ? r.results : []) as Record<string, unknown>[];
-      for (const p of results) each(p);
-      if (!r.next || !results.length) return;
+      all.push(...results);
+      if (!r.next || !results.length) return all;
       page = String(r.next);
     }
+    return all;
   }
 
   async function loadChannels(): Promise<Channel[]> {
-    const requestField = ['channelId', 'channelNumber', 'channelName', 'signalChannelId', 'majorNumber', 'minorNumber', 'channelMode'];
+    const requestField = ['channelId', 'channelNumber', 'channelName', 'signalChannelId', 'majorNumber', 'minorNumber', 'channelMode', 'imgUrl'];
     const get = async (attribute: object[]) => {
       const r = await ask('luna://com.webos.service.iepg/getChannelList', {
         dataType: 0,
@@ -232,30 +256,61 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
 
   const ensureChannels = () => load(channels, loadChannels);
 
-  // now and next for every channel (one or two calls)
+  // an iepg event list (its programmes carry their own signalChannelId)
+  async function events(method: 'getCurrentNextEventList' | 'getEventList', payload: object): Promise<Record<string, unknown>[]> {
+    const r = await ask('luna://com.webos.service.iepg/' + method, Object.assign({ dataType: 0 }, payload));
+    if (!r || r.returnValue === false) throw new Error((r && r.errorText) || 'the guide service gave no answer');
+    return (Array.isArray(r.programList) ? r.programList : []) as Record<string, unknown>[];
+  }
+
+  /** Both sources at once (LG's service, then epgdb; LG's is null when it can't be asked): each one's rows.
+   *  A failure counts only if nothing else came back, so a source still loading after the TV starts doesn't leave
+   *  half an hour of empty listings: the old data stays and the read is retried after a minute. */
+  async function both(online: Promise<Record<string, unknown>[]> | null, broadcast: Promise<Record<string, unknown>[]>) {
+    const settle = (p: Promise<Record<string, unknown>[]>) => p.then(rows => ({ rows, error: null as unknown }), error => ({ rows: [], error }));
+    const [x, y] = await Promise.all([online ? settle(online) : null, settle(broadcast)]);
+    const errors = [x && x.error, y.error].filter(Boolean);
+    if (errors.length && !(x && x.rows.length) && !y.rows.length) {
+      // the most telling error: no TV, then no root, then whatever the service said
+      throw errors.filter(e => e instanceof NotWebOSError)[0] || errors.filter(e => e instanceof RootUnavailableError)[0] || errors[0];
+    }
+    return [x ? x.rows : [], y.rows];
+  }
+
+  // now and next for every channel: iepg in one call, epgdb in one or two
   const ensureNowNext = () =>
     load(pf, async () => {
       const w = range();
-      const by: Record<string, Programme[]> = {};
-      await rows({ from: KIND + 'programPF:4' }, p => {
-        const x = parseProgramme(p, w.from, w.to);
-        if (x) (by[String(p.signalChannelId)] = by[String(p.signalChannelId)] || []).push(x);
+      const ids = channels.value.map(c => c.cid).filter(Boolean);
+      const [online, broadcast] = await both(ids.length ? events('getCurrentNextEventList', { channelId: ids }) : null, rows({ from: KIND + 'programPF:4' }));
+      const lists: Record<string, Programme[][]> = {};
+      [online, broadcast].forEach((source, n) => {
+        for (const p of source) {
+          const x = parseProgramme(p, w.from, w.to);
+          const id = String(p.signalChannelId || '');
+          if (!x || !id) continue;
+          const l = (lists[id] = lists[id] || [[], []]);
+          l[n].push(x);
+        }
       });
+      const by: Record<string, Programme[]> = {};
+      for (const id of Object.keys(lists)) by[id] = merge(lists[id]); // LG's service first: it wins on the same start
       return by;
     });
 
   // the schedule of one channel
   function ensureSchedule(id: string): Promise<void> {
-    if (!channels.value.some(c => c.id === id)) return Promise.resolve();
+    const ch = channels.value.filter(c => c.id === id)[0];
+    if (!ch) return Promise.resolve();
     const c = (sched[id] = sched[id] || cached<Programme[]>([]));
     return load(c, async () => {
       const w = range();
-      const got: Programme[] = [];
-      await rows({ from: KIND + 'programSCH:4', where: [{ prop: 'signalChannelId', op: '=', val: id }] }, p => {
-        const x = parseProgramme(p, w.from, w.to);
-        if (x) got.push(x);
-      });
-      return got.sort((a, b) => a.start - b.start);
+      const [online, broadcast] = await both(
+        ch.cid ? events('getEventList', { sort: 0, channelId: [ch.cid], localStartTime: formatTime(w.from - ZONE_S), localEndTime: formatTime(w.to + ZONE_S) }) : null,
+        rows({ from: KIND + 'programSCH:4', where: [{ prop: 'signalChannelId', op: '=', val: id }] })
+      );
+      const parse = (l: Record<string, unknown>[]) => l.map(p => parseProgramme(p, w.from, w.to)).filter((x): x is Programme => !!x);
+      return merge([parse(online), parse(broadcast)]);
     });
   }
 

@@ -2,12 +2,15 @@
 
 Every call here is taken from CleanYourTV's tuner add-on (`addons/catalog/tuner/tuner.js` and its `addon.json`), which
 asks the same services LG's own guide (`com.webos.app.livemenu`) uses. The approach is Tech-Dex's (CleanYourTV pull
-request 144). None of these endpoints or payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
+request 144). The event-list calls and logo paths were read from LG's guide on a TV (`tools/iepg-probe.sh`,
+`tools/logo-probe.sh`). None of these endpoints or payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
 
 | Purpose | URI | Caller |
 | --- | --- | --- |
 | Channels | `luna://com.webos.service.iepg/getChannelList` | `com.webos.service.iepg` (root bridge) |
-| Now/next, schedules | `luna://com.webos.epgdb/find` | `com.webos.service.iepg` (root bridge, required) |
+| Now/next | `luna://com.webos.service.iepg/getCurrentNextEventList` | `com.webos.service.iepg` (root bridge, required) |
+| Schedules | `luna://com.webos.service.iepg/getEventList` | `com.webos.service.iepg` (root bridge, required) |
+| Now/next, schedules (broadcast) | `luna://com.webos.epgdb/find` | `com.webos.service.iepg` (root bridge, required) |
 | Tune | `luna://com.webos.applicationManager/launch` | the app itself |
 
 ## Channels

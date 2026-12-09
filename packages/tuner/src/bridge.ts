@@ -1,5 +1,5 @@
-// The only privileged code in the app. LG's guide database (com.webos.epgdb) answers only a caller named
-// com.webos.service.iepg, which a web app can't be. As root, `luna-send -a <appId>` can, so those calls go through the
+// The only privileged code in the app. LG's guide services (com.webos.epgdb, and iepg's event lists) answer only a
+// caller named com.webos.service.iepg or LG's own apps, which a web app can't be. As root, `luna-send -a <appId>` can, so those calls go through the
 // Homebrew Channel's exec service (the same route Hearth uses for its root features). Only the URIs in PRIVILEGED can
 // be sent that way, each only as its listed caller; everything else uses the app's own PalmServiceBridge.
 // The one other root command reads channel logos: LG keeps them under /mnt/lg, which the app's web view may not load.
@@ -17,6 +17,8 @@ export const IEPG = 'com.webos.service.iepg';
 const EXEC = 'luna://org.webosbrew.hbchannel.service/exec';
 const PRIVILEGED: Record<string, string> = {
   'luna://com.webos.service.iepg/getChannelList': IEPG,
+  'luna://com.webos.service.iepg/getCurrentNextEventList': IEPG,
+  'luna://com.webos.service.iepg/getEventList': IEPG,
   'luna://com.webos.epgdb/find': IEPG,
 };
 

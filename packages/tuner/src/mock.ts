@@ -65,6 +65,13 @@ export function createMockTv(opts: { latencyMs?: number; channels?: number } = {
           const id = q.where && q.where[0] && q.where[0].val;
           return resolve(page(sched[id] || [], q));
         }
+        // LG's guide service: the same programmes, asked by LG channelId
+        if (uri.endsWith('/getCurrentNextEventList') || uri.endsWith('/getEventList')) {
+          const now = uri.endsWith('/getCurrentNextEventList');
+          const asked = channels.filter(c => (p.channelId || []).indexOf(c.cid) >= 0);
+          const programList = ([] as Record<string, unknown>[]).concat(...asked.map(c => sched[c.sig].filter(r => !now || isNowNext(r, sched[c.sig]))));
+          return resolve({ returnValue: true, programList });
+        }
         if (uri.endsWith('/launch')) {
           console.log('[mock] launch', JSON.stringify(payload));
           return resolve({ returnValue: true });

@@ -4,7 +4,7 @@
 
 ## Why
 
-`com.webos.epgdb` only answers a caller named `com.webos.service.iepg`. A web app always calls as itself, but as root
+`com.webos.epgdb` and iepg's event lists only answer a caller named `com.webos.service.iepg`. A web app always calls as itself, but as root
 `luna-send -a <appId>` can call as another app. CleanYourTV does this from its own root helper. This app uses the
 Homebrew Channel's exec service (`luna://org.webosbrew.hbchannel.service/exec`), which Hearth also uses, so no
 companion service is needed.
@@ -24,8 +24,10 @@ companion service is needed.
 
 ## Limits
 
-- **Allow-list.** Only `iepg/getChannelList` and `epgdb/find` can go this way, and only as `com.webos.service.iepg`.
-  Any other URI or caller throws before a command is built.
+- **Allow-list.** Only `iepg/getChannelList`, `iepg/getCurrentNextEventList`, `iepg/getEventList` and `epgdb/find`
+  can go this way, and only as `com.webos.service.iepg`. Any other URI or caller throws before a command is built.
+- **Logos.** The one other command prints LG's channel logo files as base64 (the web view can't load
+  `/mnt/lg`). It only accepts paths in LG's two logo folders, ending in `.png`.
 - **Quoting.** Every argument is single-quoted (`'` becomes `'\''`), so the JSON payload reaches `luna-send` as one
   argument whatever it contains. `test/bridge.test.ts` checks this through a real `/bin/sh` with hostile input.
 - **stdin.** `</dev/null` keeps `luna-send` from waiting on an open stdin, which some firmware does (see CleanYourTV's
@@ -51,5 +53,5 @@ companion service is needed.
 
 ## Known risk
 
-Large replies (500 `programPF` rows with descriptions) travel through the exec service's `stdoutString`. If a
+Large replies (500 `programPF` rows with descriptions, or about 550 KB of now/next from iepg) travel through the exec service's `stdoutString`. If a
 firmware truncates or refuses big outputs, the first thing to try is a smaller page size (`PAGE` in `tuner.ts`).

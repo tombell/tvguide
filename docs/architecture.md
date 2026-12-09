@@ -21,10 +21,11 @@ packages/tuner (@tvguide/tuner)
 1. **Start.** `main.ts` loads the last snapshot (channels plus now/next) from localStorage into the tuner, and the guide
    draws it at once. Nothing is fetched before the first frame.
 2. **Channels.** One `getChannelList` call, fresh for 30 minutes.
-3. **Now/next.** One or two `epgdb/find` calls cover every channel (`programPF`), fresh for 30 minutes. The snapshot
-   is saved only when channels or now/next actually changed.
-4. **Schedules.** `programSCH` can only be selected by channel, and the whole table is about 30,000 rows, so a
-   channel's schedule is read only when its row is on screen. Requests start 250 ms after focus settles, the
+3. **Now/next.** One `iepg/getCurrentNextEventList` call and one or two `epgdb/find` calls (`programPF`) cover
+   every channel, merged, fresh for 30 minutes. The snapshot is saved only when channels or now/next actually
+   changed.
+4. **Schedules.** Read per channel from both `iepg/getEventList` and `epgdb` (`programSCH`, whose whole table is
+   about 30,000 rows), merged, and only when the channel's row is on screen. Requests start 250 ms after focus settles, the
    focused row first, at most two at a time. Each is kept for 30 minutes and not persisted.
 5. **Failures.** A failed read keeps the previous data and is retried after a minute, not on every key press. Each
    read keeps when it last succeeded separately from when it may be tried again, so a failure never looks like fresh
@@ -43,7 +44,8 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 - **Port, not reuse, of CleanYourTV's tuner code.** `tuner.js` from its tuner add-on is the reference for every LG
   call. It's ported to TypeScript with the same queries, paging, filtering and cache rules. CleanYourTV's guide
   frontend is bound to its own HTTP API and IPTV player, so the UI is new.
-- **No companion service.** The only privileged need is calling `epgdb` as `com.webos.service.iepg`. The Homebrew
+- **No companion service.** The only privileged needs are calling LG's guide services as `com.webos.service.iepg`
+  and reading LG's channel logo files. The Homebrew
   Channel's exec service (already used by Hearth) does that, so there's no service to install, start or remove.
   See [root-bridge.md](root-bridge.md).
 - **No framework.** Plain TypeScript and DOM keep the script about 17 KB and startup cheap on TV hardware. Bundled
@@ -57,7 +59,7 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 
 ## Footprint
 
-- Storage: two localStorage keys in the app's own origin (`tvguide-snapshot-v1`, `tvguide-last-channel`), removed with
+- Storage: two localStorage keys in the app's own origin (`tvguide-snapshot-v4`, `tvguide-last-channel`), removed with
   the app.
 - Timers: one 30-second interval while the app is visible (moves the now line, refreshes stale data), stopped when
   hidden. A debounce for schedule loading and short toast and digit-entry timers.

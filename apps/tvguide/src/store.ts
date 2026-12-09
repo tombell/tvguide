@@ -3,7 +3,8 @@
 
 import type { Snapshot } from '@tvguide/tuner';
 
-const KEY = 'tvguide-snapshot-v1';
+const KEY = 'tvguide-snapshot-v4'; // v4: now/next from LG's guide service too
+const OLD_KEYS = ['tvguide-snapshot-v1', 'tvguide-snapshot-v2', 'tvguide-snapshot-v3'];
 const LAST = 'tvguide-last-channel';
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
@@ -33,7 +34,13 @@ export function loadSnapshot(nowMs: number): Snapshot | null {
 }
 
 export function saveSnapshot(s: Snapshot): void {
-  if (s.channels.length) set(KEY, JSON.stringify(s));
+  if (!s.channels.length) return;
+  try {
+    OLD_KEYS.forEach(k => localStorage.removeItem(k)); // first, so they don't take the room the new one needs
+  } catch (_) {
+    // nothing to tidy
+  }
+  set(KEY, JSON.stringify(s));
 }
 
 export const lastChannel = () => get(LAST);

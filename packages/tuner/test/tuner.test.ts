@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RootUnavailableError, type Luna, type LunaReply } from '../src/bridge.ts';
-import { createTuner, FRESH_MS, parseTime } from '../src/tuner.ts';
+import { createTuner, FRESH_MS, merge, parseTime } from '../src/tuner.ts';
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
 const tv = (h: number, m: number) => `2026,12,09,${h},${m},00`;
@@ -70,12 +70,106 @@ test('a schedule is read page by page and merged with now/next without duplicate
   assert.deepEqual(pages[0].payload.query.where, [{ prop: 'signalChannelId', op: '=', val: 's1' }]);
 });
 
+test('LG’s guide service and the broadcast database are merged, and either one alone is enough', async () => {
+  const online = [
+    { signalChannelId: 's1', programName: 'News (online)', startTime: tv(20, 0), endTime: tv(20, 30), oGenreName: 'News' },
+    { signalChannelId: 's1', programName: 'Film', startTime: tv(20, 30), endTime: tv(22, 0) },
+  ];
+  const broadcast = [
+    { signalChannelId: 's1', programName: 'News (broadcast)', startTime: tv(20, 0), endTime: tv(20, 30) },
+    { signalChannelId: 's1', programName: 'Tomorrow', startTime: tv(23, 0), endTime: tv(23, 30) },
+  ];
+  let onlineDown = false;
+  const { luna, calls } = fake({
+    '/getChannelList': channelList,
+    '/getCurrentNextEventList': () => ({ returnValue: true, programList: online }),
+    '/getEventList': () => (onlineDown ? { returnValue: false, errorText: 'no network' } : { returnValue: true, programList: online }),
+    '/find': () => ({ returnValue: true, results: broadcast }),
+  });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  await t.ensureNowNext();
+  // the same start in both: LG's service wins; each source adds what the other lacks
+  assert.deepEqual(t.programmes('s1').map(p => p.title), ['News (online)', 'Film', 'Tomorrow']);
+  assert.equal(t.programmes('s1')[0].genre, 'News');
+  assert.deepEqual(calls.find(c => c.uri.endsWith('/getCurrentNextEventList'))?.payload.channelId, ['c1', 'c2', 'c3']);
+
+  onlineDown = true;
+  await t.ensureSchedule('s1');
+  assert.equal(t.scheduleState('s1'), 'loaded');
+  const ask = calls.find(c => c.uri.endsWith('/getEventList'))?.payload;
+  assert.deepEqual(ask.channelId, ['c1']);
+  // the range is in local time: widened so any time zone's local "now" falls inside it
+  assert.ok(parseTime(ask.localStartTime) <= T0 / 1000 - 2 * 3600 - 14 * 3600);
+  assert.ok(parseTime(ask.localEndTime) >= T0 / 1000 + 72 * 3600 + 14 * 3600);
+});
+
+test('a programme both sources list a minute or two apart shows once, as LG’s service has it', () => {
+  const online = [
+    { start: 100, end: 1900, title: 'News', desc: '', genre: '' },
+    { start: 1900, end: 3700, title: 'Film', desc: '', genre: '' },
+  ];
+  const broadcast = [
+    { start: 160, end: 1960, title: 'News (late start)', desc: '', genre: '' },
+    { start: 1960, end: 3700, title: 'Film', desc: '', genre: '' },
+    { start: 3700, end: 5500, title: 'Late', desc: '', genre: '' },
+  ];
+  assert.deepEqual(merge([online, broadcast]).map(p => p.title), ['News', 'Film', 'Late']);
+});
+
+test('a source failing while the other has nothing is a failure: old data stays and is retried in a minute', async () => {
+  let now = T0;
+  const { luna } = fake({
+    '/getChannelList': channelList,
+    '/getCurrentNextEventList': () => ({ returnValue: false, errorText: 'no network yet' }),
+    '/getEventList': () => ({ returnValue: false, errorText: 'no network yet' }),
+    '/find': () => ({ returnValue: true, results: [] }), // the aerial hasn't filled epgdb yet
+  });
+  const t = createTuner({ luna, now: () => now });
+  t.hydrate({ channels: [], channelsAt: 0, pf: { s1: [{ start: T0 / 1000, end: T0 / 1000 + 600, title: 'Saved', desc: '', genre: '' }] }, pfAt: T0 - FRESH_MS });
+  await t.ensureChannels();
+  await t.ensureNowNext();
+  assert.equal(t.pfError()?.message, 'no network yet');
+  assert.equal(t.programmes('s1')[0].title, 'Saved');
+  await t.ensureSchedule('s1');
+  assert.equal(t.scheduleState('s1'), 'failed');
+  now += 61 * 1000;
+  assert.equal(t.scheduleDue('s1'), true);
+});
+
+test('with only epgdb to ask (no LG channel id), its failure is reported, and no root wins over other errors', async () => {
+  const noCid = (p: any) => {
+    const r: any = channelList(p);
+    r.values = r.values.map((v: unknown[]) => [v[0], v[1], v[2], v[3], '', v[5], v[6]]);
+    return r;
+  };
+  const t = createTuner({ luna: fake({ '/getChannelList': noCid, '/find': () => Promise.reject(new RootUnavailableError('denied')) }).luna, now: () => T0 });
+  await t.ensureChannels();
+  await t.ensureSchedule('s1');
+  assert.equal(t.scheduleState('s1'), 'failed');
+  await t.ensureNowNext();
+  assert.equal(t.pfError()?.kind, 'root');
+
+  const both = createTuner({
+    luna: fake({
+      '/getChannelList': channelList,
+      '/getCurrentNextEventList': () => ({ returnValue: false, errorText: 'busy' }),
+      '/find': () => Promise.reject(new RootUnavailableError('denied')),
+    }).luna,
+    now: () => T0,
+  });
+  await both.ensureChannels();
+  await both.ensureNowNext();
+  assert.equal(both.pfError()?.kind, 'root');
+});
+
 test('data is cached for half an hour; a failure keeps the old data and retries after a minute', async () => {
   let now = T0;
   let fail = false;
   const { luna, calls } = fake({
     '/getChannelList': channelList,
     '/find': () => (fail ? { returnValue: false, errorText: 'busy' } : { returnValue: true, results: [{ signalChannelId: 's1', programName: 'News', startTime: tv(20, 0), endTime: tv(21, 0) }] }),
+    '/getCurrentNextEventList': () => (fail ? { returnValue: false, errorText: 'busy' } : { returnValue: true, programList: [] }),
   });
   const pfCalls = () => calls.filter(c => c.uri.endsWith('/find')).length;
   const t = createTuner({ luna, now: () => now });
@@ -146,12 +240,17 @@ test('a schedule that failed to load is reported as failed, retried after a minu
 
 test('a snapshot is used while fresh, refreshed when stale or from a clock that went back, and bad entries are dropped', async () => {
   let now = T0;
-  const { luna, calls } = fake({ '/getChannelList': channelList, '/find': () => ({ returnValue: true, results: [] }) });
+  const { luna, calls } = fake({
+    '/getChannelList': channelList,
+    '/find': () => ({ returnValue: true, results: [] }),
+    '/getCurrentNextEventList': () => ({ returnValue: true, programList: [] }),
+  });
   const source = createTuner({ luna, now: () => now });
   await source.ensureChannels();
   await source.ensureNowNext();
   const snap = source.snapshot();
   snap.pf = { s1: [{ start: 1, end: 2, title: 'ok', desc: '', genre: '' }], s2: 'corrupt' as never };
+  snap.channels[1] = { ...snap.channels[1], logo: 'file:///mnt/lg/cmn_data/channel_logo/major_logo_img/old.png' }; // an older build's form
   const before = calls.length;
 
   const t = createTuner({ luna, now: () => now });
@@ -165,5 +264,5 @@ test('a snapshot is used while fresh, refreshed when stale or from a clock that 
 
   now = T0 - 3600 * 1000; // the TV's clock is behind the snapshot
   await t.ensureNowNext();
-  assert.equal(calls.length, before + 1);
+  assert.equal(calls.length, before + 2); // both sources
 });
