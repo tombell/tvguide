@@ -30,7 +30,16 @@ const options = {
   outdir: out,
   logLevel: 'info',
 };
-const css = { entryPoints: { app: 'src/style.css' }, bundle: true, target: ['chrome53'], minify: !dev, outdir: out, logLevel: 'info' };
+const css = {
+  entryPoints: { app: 'src/style.css' },
+  bundle: true,
+  target: ['chrome53'],
+  minify: !dev,
+  outdir: out,
+  loader: { '.woff2': 'file' },
+  assetNames: 'fonts/[name]', // unhashed, so index.html can preload them
+  logLevel: 'info',
+};
 
 if (dev) {
   const ctx = await esbuild.context(options);

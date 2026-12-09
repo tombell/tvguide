@@ -1,64 +1,83 @@
-/* Drawn for 1920 × 1080 (scaled by main.ts). No grid layout or flex gap: Chromium 53 (webOS 4) lacks both. */
+/* A printed listings page on a dark screen: warm paper ink on near-black, hairline rules instead of boxes, and one
+   signal colour for what's on air. Golos Text for words, IBM Plex Mono for times and channel numbers.
+   Drawn for 1920 × 1080 (scaled by main.ts). No grid layout or flex gap: Chromium 53 (webOS 4) lacks both. */
+@import './fonts.css';
+
 :root {
-  --bg: #0a0c0f;
-  --panel: #12161b;
-  --cell: #1a2028;
-  --cell-live: #22303d;
-  --gap: #11151a;
-  --text: #eef1f5;
-  --dim: #8d98a6;
-  --faint: #5b6572;
-  --accent: #5fb0ff;
-  --focus-bg: #f4f6f9;
-  --focus-text: #0a0c0f;
+  --bg: #0d0c0a;
+  --ink: #ede8dd;
+  --ink-2: #bdb7aa;
+  --dim: #858074;
+  --faint: #545049;
+  --rule: #25231f;
+  --rule-strong: #3b3832;
+  --live: #171511;
+  --signal: #ff5233;
+  --paper: #ede8dd;
+  --paper-ink: #12110e;
+  --sans: 'Golos Text', 'LG Smart UI', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', 'DejaVu Sans Mono', monospace;
 }
 html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
-body { color: var(--text); font-family: 'LG Smart UI', 'Museo Sans', 'Helvetica Neue', Arial, sans-serif; cursor: default; }
+body { color: var(--ink); font-family: var(--sans); cursor: default; -webkit-font-smoothing: antialiased; }
 #app { position: relative; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--bg); }
 
-.details { position: absolute; left: 48px; right: 48px; top: 36px; height: 200px; overflow: hidden; }
-.d-meta { font-size: 24px; color: var(--dim); height: 34px; line-height: 34px; white-space: nowrap; overflow: hidden; }
-.d-meta > span { margin-right: 28px; vertical-align: middle; }
-.d-ch { color: var(--text); font-weight: 600; }
-.d-status.live { color: var(--accent); font-weight: 600; }
-.d-bar { display: inline-block; width: 140px; height: 6px; background: #2a3340; border-radius: 3px; overflow: hidden; }
-.d-bar i { display: block; height: 100%; background: var(--accent); }
-.d-genre { border: 1px solid #3a4452; border-radius: 4px; padding: 0 10px; font-size: 20px; }
-.d-title { margin: 6px 0 10px; font-size: 48px; line-height: 58px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d-desc { margin: 0; font-size: 26px; line-height: 34px; color: #c7cfd9; max-width: 1500px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* details: the focused programme, set like the head of a listing */
+.details { position: absolute; left: 48px; right: 48px; top: 40px; height: 196px; overflow: hidden; }
+.d-meta { height: 32px; line-height: 32px; font-size: 24px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.d-meta > span { margin-right: 24px; vertical-align: middle; }
+.d-num { font-family: var(--mono); color: var(--dim); margin-right: 12px !important; }
+.d-ch { color: var(--ink); font-weight: 600; }
+.d-when { font-family: var(--mono); font-size: 22px; color: var(--ink-2); }
+.d-status { color: var(--ink-2); }
+.d-status.live { color: var(--signal); }
+.d-bar { display: inline-block; width: 120px; height: 3px; background: var(--rule-strong); }
+.d-bar i { display: block; height: 100%; background: var(--signal); }
+.d-title { margin: 10px 0 8px; font-size: 54px; line-height: 64px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-desc { margin: 0; font-size: 26px; line-height: 34px; color: var(--ink-2); max-width: 1440px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .muted { color: var(--faint) !important; }
 
-.ruler { position: absolute; left: 48px; top: 252px; width: 1824px; height: 44px; }
-.ruler .day { position: absolute; left: 0; top: 6px; font-size: 24px; font-weight: 600; }
-.ruler .mark { position: absolute; top: 6px; padding-left: 10px; border-left: 2px solid #2f3946; font-size: 22px; color: var(--dim); line-height: 30px; }
+/* ruler: half hours in mono, the current time tagged in the signal colour */
+.ruler { position: absolute; left: 48px; top: 252px; width: 1824px; height: 48px; border-bottom: 1px solid var(--rule-strong); }
+.ruler .day { position: absolute; left: 0; top: 10px; font-size: 24px; font-weight: 600; }
+.ruler .mark { position: absolute; top: 12px; padding-left: 10px; border-left: 1px solid var(--rule-strong); font-family: var(--mono); font-size: 22px; line-height: 28px; color: var(--dim); }
+.ruler .now-tag { position: absolute; top: 10px; margin-left: -1px; padding: 0 8px; background: var(--signal); color: var(--paper-ink); font-family: var(--mono); font-weight: 500; font-size: 22px; line-height: 30px; }
 
-.grid { position: absolute; left: 48px; top: 300px; width: 1824px; height: 720px; overflow: hidden; }
-.row { position: absolute; left: 0; width: 1824px; height: 80px; }
-.ch { position: absolute; left: 0; top: 0; width: 320px; height: 72px; background: var(--panel); border-radius: 6px; white-space: nowrap; overflow: hidden; line-height: 72px; }
-.ch .num { display: inline-block; width: 76px; padding-left: 18px; box-sizing: border-box; font-size: 24px; color: var(--dim); }
-.ch .name { font-size: 26px; font-weight: 600; }
-.row.current .ch { background: #1f2731; box-shadow: inset 4px 0 0 var(--accent); }
-.tl { position: absolute; left: 328px; top: 0; width: 1496px; height: 72px; }
-.cell { position: absolute; top: 0; height: 72px; box-sizing: border-box; padding: 9px 16px 0; background: var(--cell); border-radius: 6px; overflow: hidden; white-space: nowrap; }
-.cell .title { display: block; font-size: 26px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; }
-.cell .time { display: block; font-size: 19px; line-height: 24px; color: var(--dim); }
-.cell.live { background: var(--cell-live); }
-.cell.gap { background: var(--gap); }
-.cell.gap .title { color: var(--faint); font-style: italic; }
-.cell.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.cell.focus { background: var(--focus-bg); color: var(--focus-text); box-shadow: 0 0 0 3px var(--accent); }
-.cell.focus .time, .cell.focus.gap .title { color: #4a5563; }
-.now { position: absolute; top: 0; width: 3px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+/* grid: rows ruled like a listings column */
+.grid { position: absolute; left: 48px; top: 301px; width: 1824px; height: 720px; overflow: hidden; }
+.row { position: absolute; left: 0; width: 1824px; height: 80px; border-bottom: 1px solid var(--rule); box-sizing: border-box; }
+.ch { position: absolute; left: 0; top: 0; width: 320px; height: 79px; white-space: nowrap; overflow: hidden; line-height: 79px; }
+.ch .num { display: inline-block; width: 84px; font-family: var(--mono); font-size: 24px; color: var(--dim); }
+.ch .name { display: inline-block; max-width: 224px; vertical-align: top; overflow: hidden; text-overflow: ellipsis; font-size: 26px; font-weight: 600; color: var(--ink-2); }
+.row.current .ch .num { color: var(--signal); }
+.row.current .ch .name { color: var(--ink); }
+.tl { position: absolute; left: 328px; top: 0; width: 1496px; height: 79px; }
+.cell { position: absolute; top: 0; height: 79px; box-sizing: border-box; padding: 12px 16px 0; border-left: 1px solid var(--rule-strong); overflow: hidden; white-space: nowrap; }
+.cell .title { display: block; font-size: 26px; line-height: 32px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.cell .time { display: block; font-family: var(--mono); font-size: 19px; line-height: 26px; color: var(--dim); }
+.cell.live { background: var(--live); }
+.cell.live .title { color: var(--ink); }
+.cell .elapsed { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--signal); }
+.cell.gap .title { color: var(--faint); }
+.cell.cut { border-left-color: transparent; }
+.cell.focus { background: var(--paper); border-left-color: var(--paper); }
+.cell.focus .title { color: var(--paper-ink); }
+.cell.focus .time, .cell.focus.gap .title { color: #5a564e; }
+/* the ruler tag and each live cell's elapsed bar carry the time; the line only ties them together, quietly enough to read titles through */
+.now { position: absolute; top: 0; width: 2px; margin-left: -1px; background: var(--signal); opacity: 0.45; pointer-events: none; }
 
-.footer { position: absolute; left: 48px; right: 48px; top: 1030px; height: 36px; font-size: 21px; color: var(--dim); white-space: nowrap; }
-.footer b { color: var(--text); font-weight: 600; margin: 0 6px 0 18px; }
+.footer { position: absolute; left: 48px; right: 48px; top: 1032px; height: 48px; line-height: 40px; border-top: 1px solid var(--rule); font-size: 21px; color: var(--dim); white-space: nowrap; }
+.footer b { color: var(--ink-2); font-weight: 600; margin: 0 8px 0 28px; }
 .footer b:first-child { margin-left: 0; }
-.k-red { color: #e5484d !important; } .k-green { color: #46a758 !important; } .k-yellow { color: #f5d90a !important; }
-.status { position: absolute; right: 0; top: 0; color: var(--accent); }
+.k-dot { display: inline-block; width: 14px; height: 14px; border-radius: 7px; vertical-align: -1px; }
+.k-red { background: #e5484d; } .k-green { background: #46a758; } .k-yellow { background: #f5d90a; }
+.status { position: absolute; right: 0; top: 0; color: var(--ink-2); }
 
-.message { position: absolute; left: 360px; right: 360px; top: 360px; text-align: center; }
-.message h1 { font-size: 44px; margin: 0 0 20px; }
-.message p { font-size: 28px; line-height: 40px; color: #c7cfd9; margin: 0 0 16px; }
-.message .hint { color: var(--dim); white-space: pre; }
-.toast { position: absolute; right: 48px; top: 36px; padding: 14px 26px; background: #222b35; border-radius: 8px; font-size: 28px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+/* full-screen states read like a notice in the listing, not a dialog */
+.message { position: absolute; left: 48px; top: 300px; width: 1100px; padding-top: 28px; border-top: 1px solid var(--rule-strong); }
+.message h1 { font-size: 48px; line-height: 58px; font-weight: 600; margin: 0 0 16px; }
+.message p { font-size: 28px; line-height: 40px; color: var(--ink-2); margin: 0 0 20px; }
+.message .hint { font-family: var(--mono); font-size: 22px; color: var(--dim); white-space: pre; }
+.toast { position: absolute; right: 48px; top: 40px; padding: 12px 22px; background: var(--paper); color: var(--paper-ink); font-size: 26px; font-weight: 600; }
+.toast.digits { font-family: var(--mono); font-size: 40px; line-height: 48px; font-weight: 500; }
 [hidden] { display: none !important; }

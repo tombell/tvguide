@@ -46,7 +46,8 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 - **No companion service.** The only privileged need is calling `epgdb` as `com.webos.service.iepg`. The Homebrew
   Channel's exec service (already used by Hearth) does that, so there's no service to install, start or remove.
   See [root-bridge.md](root-bridge.md).
-- **No framework.** Plain TypeScript and DOM keep the bundle about 15 KB and startup cheap on TV hardware.
+- **No framework.** Plain TypeScript and DOM keep the script about 17 KB and startup cheap on TV hardware. Bundled
+  fonts add about 92 KB.
 - **esbuild, one classic script.** webOS 4 (Chromium 53) has no module scripts, CSS grid or flex `gap`. esbuild
   bundles to an IIFE targeting `chrome53`, which also lowers `async`/`await`, `?.` and `??`.
 - **webOS 4 and newer only.** webOS 3 (Chromium 38) would need a separate ES5 build. Hearth's legacy loader shows how,

@@ -18,6 +18,7 @@ const DIGIT_MS = 1500;
 const SCHEDULE_DELAY_MS = 250;
 const SCHEDULE_PARALLEL = 2;
 const CLOSE_FALLBACK_MS = 3000;
+const NOW_TAG_W = 96; // the width of the current-time tag on the ruler
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const GAP_TEXT = {
@@ -32,7 +33,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     '<div class="ruler" id="ruler"></div>' +
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
-    '<b>OK</b> Watch <b>CH ▲▼</b> Page <b class="k-red">●</b> Now <b class="k-green">●</b> +1 day <b class="k-yellow">●</b> −1 day <b>0–9</b> Channel <b>Back</b> Exit' +
+    '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now<b><span class="k-dot k-green"></span></b>+1 day' +
+    '<b><span class="k-dot k-yellow"></span></b>−1 day<b>0–9</b>Channel<b>Back</b>Exit' +
     '</span><span class="status" id="status"></span></footer>' +
     '<div class="message" id="message" hidden></div>' +
     '<div class="toast" id="toast" hidden></div>';
@@ -92,21 +94,29 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         const x = cells[i];
         if (x.end <= ws || x.start >= we) continue;
         const left = Math.round((Math.max(x.start, ws) - ws) * PPS);
-        const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * PPS) - 4;
+        const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * PPS);
         if (width < 2) continue;
         const cls = 'cell' + (x.p ? '' : ' gap') + (x.p && x.start <= t && x.end > t ? ' live' : '') + (i === fi ? ' focus' : '') + (x.start < ws ? ' cut' : '');
         // a gap far ahead of a schedule not read yet is left blank rather than called empty
         const title = x.p ? escapeHtml(x.p.title) : tuner.scheduleState(c.id) === 'pending' && x.start >= t + 3600 ? '' : 'No information';
         const time = x.p && width > 160 ? '<span class="time">' + clock(x.start) + '–' + clock(x.end) + '</span>' : '';
-        html += '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px"><span class="title">' + title + '</span>' + time + '</div>';
+        const elapsed = x.p && x.start <= t && x.end > t ? '<i class="elapsed" style="width:' + Math.round((t - Math.max(x.start, ws)) * PPS) + 'px"></i>' : '';
+        html += '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px"><span class="title">' + title + '</span>' + time + elapsed + '</div>';
       }
       html += '</div></div>';
     }
     if (t >= ws && t < we) html += '<div class="now" style="left:' + (CH_W + 8 + Math.round((t - ws) * PPS)) + 'px;height:' + Math.min(ROWS, list.length) * ROW_H + 'px"></div>';
     els.grid.innerHTML = html;
 
+    const x = (s: number) => CH_W + 8 + Math.round((s - ws) * PPS);
+    const showNow = t >= ws && t < we;
     let ruler = '<span class="day">' + day(Math.max(ws, view.anchor), t) + '</span>';
-    for (let s = ws; s < we; s += HALF_HOUR) ruler += '<span class="mark" style="left:' + (CH_W + 8 + Math.round((s - ws) * PPS)) + 'px">' + clock(s) + '</span>';
+    for (let s = ws; s < we; s += HALF_HOUR) {
+      // a half-hour mark under the current-time tag is left out
+      if (showNow && x(s) > x(t) - NOW_TAG_W && x(s) < x(t) + NOW_TAG_W) continue;
+      ruler += '<span class="mark" style="left:' + x(s) + 'px">' + clock(s) + '</span>';
+    }
+    if (showNow) ruler += '<span class="now-tag" style="left:' + x(t) + 'px">' + clock(t) + '</span>';
     els.ruler.innerHTML = ruler;
 
     renderDetails(t);
@@ -121,7 +131,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return;
     }
     const { c, cell } = f;
-    const chan = '<span class="d-ch">' + escapeHtml((c.n ? c.n + '  ' : '') + c.name) + '</span>';
+    const chan = (c.n ? '<span class="d-num">' + escapeHtml(c.n) + '</span>' : '') + '<span class="d-ch">' + escapeHtml(c.name) + '</span>';
     if (!cell.p) {
       els.details.innerHTML =
         '<div class="d-meta">' + chan + '</div><h1 class="d-title muted">No programme information</h1>' +
@@ -129,11 +139,11 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return;
     }
     const p = cell.p;
-    const when = day(p.start, t) + ' ' + clock(p.start) + '–' + clock(p.end) + ' (' + duration(p.end - p.start) + ')';
+    const when = '<span>' + day(p.start, t) + '</span><span class="d-when">' + clock(p.start) + '–' + clock(p.end) + '</span><span>' + duration(p.end - p.start) + '</span>';
     const live = p.start <= t && p.end > t;
     const progress = live ? '<span class="d-bar"><i style="width:' + Math.round(((t - p.start) / (p.end - p.start)) * 100) + '%"></i></span>' : '';
     els.details.innerHTML =
-      '<div class="d-meta">' + chan + '<span>' + escapeHtml(when) + '</span><span class="d-status' + (live ? ' live' : '') + '">' + escapeHtml(status(p.start, p.end, t)) + '</span>' + progress + (p.genre ? '<span class="d-genre">' + escapeHtml(p.genre) + '</span>' : '') + '</div>' +
+      '<div class="d-meta">' + chan + when + '<span class="d-status' + (live ? ' live' : '') + '">' + escapeHtml(status(p.start, p.end, t)) + '</span>' + progress + (p.genre ? '<span>' + escapeHtml(p.genre) + '</span>' : '') + '</div>' +
       '<h1 class="d-title">' + escapeHtml(p.title) + '</h1>' +
       '<p class="d-desc' + (p.desc ? '' : ' muted') + '">' + escapeHtml(p.desc || 'No description available.') + '</p>';
   }
@@ -148,8 +158,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     els.message.hidden = false;
   }
 
-  function toast(text: string, ms = 3000) {
+  function toast(text: string, ms = 3000, digitsStyle = false) {
     els.toast.textContent = text;
+    els.toast.className = digitsStyle ? 'toast digits' : 'toast';
     els.toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (els.toast.hidden = true), ms);
@@ -305,7 +316,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const d = digit(k);
     if (d >= 0) {
       digits = (digits + d).slice(-4);
-      toast(digits + '_', DIGIT_MS + 500);
+      toast(digits + '_', DIGIT_MS + 500, true);
       clearTimeout(digitTimer);
       digitTimer = window.setTimeout(commitDigits, DIGIT_MS);
       return;

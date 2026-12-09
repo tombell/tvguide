@@ -13,11 +13,19 @@ Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `ap
 | Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours | 300 | 720 |
 | Footer: key legend, status (updating / data unavailable) | 1030 | 36 |
 
-- Programmes on now have a lighter background.
-- The focused cell is inverted (light background, dark text) with an accent ring.
-- The focused row's channel cell has an accent bar.
-- Gaps with no data are dim and italic.
-- A vertical accent line marks the current time.
+The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
+rows and programmes instead of boxes, and one signal colour (red-orange) for what's on air.
+
+- Type: Golos Text for words, IBM Plex Mono for times and channel numbers. Both are bundled in static weights,
+  because the TV shouldn't need a network to draw text and Chromium 53 has no variable fonts. Only the Latin and
+  Latin Extended subsets are included, and the Latin files are preloaded.
+- Programmes on now have a slightly lighter background and full-strength titles, plus a signal-coloured bar along
+  the bottom showing how much has elapsed.
+- The focused cell is a solid paper-coloured block with dark text.
+- The focused row's channel number turns signal-coloured.
+- Gaps with no data are faint.
+- The current time is a signal-coloured tag on the ruler, with a faint line down the grid. Half-hour marks under the
+  tag are left out.
 
 CSS avoids anything Chromium 53 lacks: no grid, no flex `gap`, no `inset`. Positions are absolute.
 
