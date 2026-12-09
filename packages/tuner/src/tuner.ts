@@ -10,7 +10,7 @@
 //               is some 30000 rows, so it's read per channel, when that channel is on screen, and kept for half an hour.
 // Channels and programmes are joined by signalChannelId. Times are seconds since 1970 (UTC).
 
-import { IEPG, NotWebOSError, RootUnavailableError, type Luna, type LunaReply } from './bridge.ts';
+import { IEPG, isLogoPath, NotWebOSError, RootUnavailableError, type Luna, type LunaReply } from './bridge.ts';
 
 const KIND = 'com.webos.service.legacybroadcast.';
 const PAGE = 500; // epgdb refuses a larger limit
@@ -28,6 +28,7 @@ export interface Channel {
   major: number;
   minor: number;
   name: string;
+  logo: string; // the path of the logo LG keeps on the TV (read with readLogos), or ''
 }
 
 export interface Programme {
@@ -77,6 +78,7 @@ export function parseChannels(r: LunaReply | null | undefined): Channel[] {
       major: num(row[c.majorNumber]),
       minor: num(row[c.minorNumber]),
       name: String(name),
+      logo: isLogoPath(String(row[c.imgUrl] || '')) ? String(row[c.imgUrl]) : '',
     });
   }
   out.sort((a, b) => a.major - b.major || a.minor - b.minor || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -278,7 +280,9 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     // a snapshot counts as read at its own times, so it's refreshed once those are stale
     hydrate(s) {
       if (Array.isArray(s.channels) && s.channels.length) {
-        channels.value = s.channels;
+        // a logo the reader won't accept (or none, from an older snapshot) shows the name
+        // Object.assign, not spread: esbuild's spread helper needs Object.getOwnPropertyDescriptors (Chrome 54+)
+        channels.value = s.channels.map(c => Object.assign({}, c, { logo: typeof c.logo === 'string' && isLogoPath(c.logo) ? c.logo : '' }));
         channels.at = s.channelsAt || 0;
         channels.until = channels.at + FRESH_MS;
       }

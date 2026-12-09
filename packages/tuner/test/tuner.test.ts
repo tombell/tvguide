@@ -5,7 +5,7 @@ import { createTuner, FRESH_MS, parseTime } from '../src/tuner.ts';
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
 const tv = (h: number, m: number) => `2026,12,09,${h},${m},00`;
-const NAMES = { channelId: 4, channelNumber: 3, channelName: 1, signalChannelId: 0, majorNumber: 2, minorNumber: 5 };
+const NAMES = { channelId: 4, channelNumber: 3, channelName: 1, signalChannelId: 0, majorNumber: 2, minorNumber: 5, imgUrl: 6 };
 
 /** A fake Luna that answers from handlers and records each call. */
 function fake(handlers: Record<string, (p: any) => LunaReply | Promise<LunaReply>>) {
@@ -26,10 +26,10 @@ const channelList = (p: any) =>
         returnValue: true,
         names: NAMES,
         values: [
-          ['s2', 'BBC TWO', 2, '2', 'c2', 0],
-          ['s1', 'BBC ONE', 1, '1', 'c1', 0],
-          ['s1', 'BBC ONE duplicate', 1, '1', 'c1', 0],
-          ['s3', 'BBC ONE HD', 101, '101', 'c3', 0],
+          ['s2', 'BBC TWO', 2, '2', 'c2', 0, ''],
+          ['s1', 'BBC ONE', 1, '1', 'c1', 0, '/mnt/lg/cmn_data/channel_logo/minor_logo_img/bbc1_h133x100.png'],
+          ['s1', 'BBC ONE duplicate', 1, '1', 'c1', 0, ''],
+          ['s3', 'BBC ONE HD', 101, '101', 'c3', 0, '/mnt/lg/cmn_data/../../../etc/passwd.png'],
         ],
       };
 
@@ -38,6 +38,8 @@ test('reads channels in the viewer’s order, falling back to the unfiltered lis
   const t = createTuner({ luna, now: () => T0 });
   await t.ensureChannels();
   assert.deepEqual(t.channels().map(c => [c.id, c.name, c.cid]), [['s1', 'BBC ONE', 'c1'], ['s2', 'BBC TWO', 'c2'], ['s3', 'BBC ONE HD', 'c3']]);
+  // logos are LG's own files on the TV; any other path is dropped
+  assert.deepEqual(t.channels().map(c => c.logo), ['/mnt/lg/cmn_data/channel_logo/minor_logo_img/bbc1_h133x100.png', '', '']);
   assert.equal(calls.length, 2);
   assert.ok(calls.every(c => c.appId === 'com.webos.service.iepg'));
 });
@@ -158,6 +160,7 @@ test('a snapshot is used while fresh, refreshed when stale or from a clock that 
   await t.ensureNowNext();
   assert.equal(calls.length, before);
   assert.equal(t.channels().length, 3);
+  assert.deepEqual(t.channels().map(c => c.logo), ['/mnt/lg/cmn_data/channel_logo/minor_logo_img/bbc1_h133x100.png', '', '']);
   assert.deepEqual(t.programmes('s2'), []);
 
   now = T0 - 3600 * 1000; // the TV's clock is behind the snapshot

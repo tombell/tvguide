@@ -17,7 +17,7 @@ request 144). None of these endpoints or payloads are guessed. Code: `packages/t
   "dataType": 0, "sort": 0,
   "attribute": [{"filterType": "skipped", "value": false}, {"filterType": "Invisible", "value": false}],
   "channelGroup": ["All"], "channelMode": ["Tuner"],
-  "requestField": ["channelId", "channelNumber", "channelName", "signalChannelId", "majorNumber", "minorNumber", "channelMode"],
+  "requestField": ["channelId", "channelNumber", "channelName", "signalChannelId", "majorNumber", "minorNumber", "channelMode", "imgUrl"],
   "format": 1
 }
 ```
@@ -28,10 +28,39 @@ request 144). None of these endpoints or payloads are guessed. Code: `packages/t
   Columns are always looked up through `names`, never assumed.
 - `signalChannelId` joins channels to programmes. `channelId` is what tunes a channel.
 - Rows without a `signalChannelId` or name are dropped, and duplicates are removed.
+- `imgUrl` is the channel's logo, the same one LG's guide shows: a PNG LG has already downloaded to the TV, such as
+  `/mnt/lg/cmn_data/channel_logo/minor_logo_img/<id>_h133x100.png`. The web view can't load `/mnt/lg`, so the
+  root bridge reads the files (see [root-bridge.md](root-bridge.md)); only paths in LG's two logo folders are used.
+  The reply's `channelLogoServerUrl` is where LG fetches them from, but its file names aren't the ones in `imgUrl`,
+  so it isn't used.
 - Order: `majorNumber`, then `minorNumber`, then name. This is CleanYourTV's approach and is meant to match the TV's
   own order (still to be confirmed on Freeview, see [development.md](development.md)).
 
 ## Programmes
+
+Programmes come from two sources at once, merged per channel. Either may fail or be empty; only both failing counts
+as an error. When both have a programme at the same start, LG's guide service wins.
+
+### LG's guide service (iepg event lists)
+
+What LG's own guide reads. It combines LG's online listings (`itemId` like `com.lge.crawler.xml.ibs.EpgCrawlerGB|…`)
+with broadcast data, so it's complete straight after the TV starts, when `epgdb` is still empty. Its online data
+reaches only about 12 hours ahead.
+
+```json
+{"dataType": 0, "channelId": ["<channelId>", "…"]}
+{"dataType": 0, "sort": 0, "channelId": ["<channelId>"],
+ "localStartTime": "2026,12,09,06,00,00", "localEndTime": "2026,12,13,10,00,00"}
+```
+
+- `getCurrentNextEventList` takes every channel at once: about 1 second and 550 KB for 185 channels on a UK TV.
+- `getEventList` is asked per channel. Its range is in the TV's local time; the guide widens it by 14 hours either
+  side, so any time zone is covered, and filters by UTC afterwards.
+- Both answer only LG's own apps or `com.webos.service.iepg`; a plain app call gets "Denied method call".
+- Items are in `programList`, with the same fields as `epgdb` rows (`signalChannelId`, `programName`, `startTime`,
+  `endTime`, `description`), plus `oGenreName` for the genre.
+
+### The broadcast database (epgdb)
 
 ```json
 {"query": {"from": "com.webos.service.legacybroadcast.programPF:4", "limit": 500}}
@@ -39,13 +68,14 @@ request 144). None of these endpoints or payloads are guessed. Code: `packages/t
            "where": [{"prop": "signalChannelId", "op": "=", "val": "<id>"}]}}
 ```
 
+- These hold what the aerial has delivered: empty just after the TV starts, but schedules can run days ahead.
 - `programPF` is present/following: now and next for every channel, in one or two pages.
 - `programSCH` is the schedule. It can only be selected by `signalChannelId`: there's no time filter.
 - `epgdb` refuses a `limit` above 500. A reply with `next` has more rows, and the value goes back as `query.page`.
   Reading stops after 12 pages (6,000 rows for one channel).
 - `epgdb` only answers a caller named `com.webos.service.iepg`, which is why the root bridge exists.
 - Row fields used: `signalChannelId`, `programName`, `startTime`, `endTime`, `description` (kept up to 600
-  characters), `genre`.
+  characters), `genre` (or `oGenreName` from iepg).
 - Times look like `"2026,12,09,20,30,00"` and are read as **UTC**, as CleanYourTV does. Display converts to the TV's
   local time. This needs checking on a UK TV during British Summer Time.
 - Programmes outside "ended more than 2 hours ago" to "72 hours ahead", or without a title or times, are dropped.
@@ -61,5 +91,4 @@ the TV is on another input, is still to be confirmed on a TV.
 
 ## Not used
 
-- Channel logos: the channel list call above has no logo field.
 - Anything that changes TV state other than tuning.

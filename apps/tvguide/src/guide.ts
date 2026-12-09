@@ -6,7 +6,7 @@ import { clock, day, duration, escapeHtml, status } from './format.ts';
 import { KEY, digit } from './keys.ts';
 import { lastChannel, saveSnapshot, setLastChannel } from './store.ts';
 import { atNow, indexAt, moveHorizontal, rowCells, shift, SPAN, HALF_HOUR, windowBounds, type Cell, type View } from './timeline.ts';
-import type { Channel, Tuner, TunerError } from '@tvguide/tuner';
+import { readLogos, type Channel, type Tuner, type TunerError } from '@tvguide/tuner';
 
 const ROWS = 9;
 const ROW_H = 80;
@@ -55,6 +55,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   let inFlight = 0;
   let busy = false;
   let tuning = false;
+  // logo path -> blob: URL, or false when the TV has no such file (then the name shows); kept while the app runs
+  const logos: Record<string, string | false> = {};
+  let logosBusy = false;
+  let logosRetryAt = 0; // after a failed read, asked again a minute later rather than given up on
   const snapKey = () => tuner.snapshot().channelsAt + ':' + tuner.snapshot().pfAt;
   let savedKey = snapKey(); // what's in storage already (the hydrated snapshot)
 
@@ -90,7 +94,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       const cells = cellsOf(c, t);
       const fi = r === row ? indexAt(cells, view.anchor) : -1;
       html += '<div class="row' + (r === row ? ' current' : '') + '" style="top:' + (r - top) * ROW_H + 'px">';
-      html += '<div class="ch"><span class="num">' + escapeHtml(c.n || String(c.major || '')) + '</span><span class="name">' + escapeHtml(c.name) + '</span></div>';
+      // LG's logo in place of the name, as LG's guide does: an empty box while it loads, the name if there's none
+      const logo = c.logo ? logos[c.logo] : false;
+      const label = logo ? '<img class="logo" src="' + logo + '" alt="">' : logo === undefined ? '<span class="logo"></span>' : '<span class="name">' + escapeHtml(c.name) + '</span>';
+      html += '<div class="ch"><span class="num">' + escapeHtml(c.n || String(c.major || '')) + '</span>' + label + '</div>';
       html += '<div class="tl">';
       for (let i = 0; i < cells.length; i++) {
         const x = cells[i];
@@ -124,6 +131,46 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     renderDetails(t);
     renderStatus();
     queueSchedules();
+    loadLogos();
+  }
+
+  /** A data: URL -> a short blob: URL, so each redraw's HTML stays small and the decoded image is reused. */
+  function blobUrl(data: string): string | false {
+    try {
+      const bin = atob(data.slice(data.indexOf(',') + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** Reads the logos for the screen above, this one and the next and the next in one root call (LG's files can't be loaded by the page itself). */
+  function loadLogos() {
+    if (logosBusy || Date.now() < logosRetryAt || document.hidden || mode !== 'guide') return;
+    const list = channels();
+    const want: string[] = [];
+    for (let r = Math.max(0, top - ROWS); r < Math.min(list.length, top + 2 * ROWS); r++) {
+      const p = list[r].logo;
+      if (p && logos[p] === undefined && want.indexOf(p) < 0) want.push(p);
+    }
+    if (!want.length) return;
+    logosBusy = true;
+    const done = () => {
+      logosBusy = false;
+      if (!document.hidden && mode === 'guide') render();
+    };
+    readLogos(want).then(
+      found => {
+        want.forEach(p => (logos[p] = found[p] ? blobUrl(found[p]) : false));
+        done();
+      },
+      () => {
+        logosRetryAt = Date.now() + 60 * 1000; // left unread: the boxes stay empty until the retry
+        done();
+      }
+    );
   }
 
   function renderDetails(t: number) {

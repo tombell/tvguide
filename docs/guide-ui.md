@@ -22,6 +22,8 @@ rows and programmes instead of boxes, and one signal colour (red-orange) for wha
 - Programmes on now have a slightly lighter background and full-strength titles. The part already shown is shaded a
   touch lighter again. Only the now line and ruler tag use the signal colour, so it doesn't repeat down every row.
 - The focused cell is a solid paper-coloured block with dark text.
+- Each row shows the channel's logo in place of its name, as LG's guide does, using the logo files LG keeps on the
+  TV. A channel without a logo, or whose logo fails to load, shows its name. The details panel always shows the name.
 - The focused row's channel number turns signal-coloured.
 - Gaps with no data are faint. A programme with no description shows none, not a placeholder.
 - The current time is a signal-coloured tag on the ruler, with a faint line down the grid. Half-hour marks under the

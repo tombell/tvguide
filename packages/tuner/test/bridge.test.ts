@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { IEPG, luna, lunaSendCommand, RootUnavailableError } from '../src/bridge.ts';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { IEPG, isLogoPath, logoCommand, luna, lunaSendCommand, parseLogos, RootUnavailableError } from '../src/bridge.ts';
 
 test('the payload reaches luna-send as one intact argument, whatever it contains', () => {
   const payload = { query: { from: "x'; rm -rf / #", where: [{ val: '$(reboot) `id` "q"' }] } };
@@ -19,6 +21,30 @@ test('only allow-listed services, as their listed caller, can be sent as root', 
   assert.throws(() => lunaSendCommand('luna://com.webos.service.tv.systemproperty/setProperties', {}, IEPG, 5000));
   assert.throws(() => lunaSendCommand('luna://com.webos.epgdb/find', {}, 'com.webos.app.settings', 5000));
   assert.throws(() => lunaSendCommand('luna://com.webos.epgdb/find', {}, '', 5000));
+});
+
+test('logos are read only from LG’s logo folders, and come back as data URLs for the paths asked', () => {
+  const dir = '/mnt/lg/cmn_data/channel_logo/major_logo_img/';
+  const asked = [dir + 'itv1_202611211002_h356x200.png', dir + 'gone.png'];
+  for (const bad of ['/etc/passwd', dir + '../../../../etc/x.png', dir + "a'b.png", dir + 'a b.png', dir + '..png', '/mnt/lg/cmn_data/x.png']) {
+    assert.equal(isLogoPath(bad), false, bad);
+    assert.throws(() => logoCommand([asked[0], bad]));
+  }
+  // run the real command against a copy of the folder, with a stand-in for the TV's `base64 -w0`
+  const root = mkdtempSync(tmpdir() + '/logos-');
+  mkdirSync(root + dir, { recursive: true });
+  writeFileSync(root + asked[0], Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
+  const cmd = logoCommand(asked).split('/mnt/lg/').join(root + '/mnt/lg/');
+  try {
+    // a base64 that wraps its output, as BusyBox's does: the command joins the lines
+    const out = execFileSync('/bin/sh', ['-c', 'base64() { openssl base64 -in "$1" | fold -w 4; }; ' + cmd], { encoding: 'utf8' }).split(root).join('');
+    assert.deepEqual(parseLogos(out, asked), { [asked[0]]: 'data:image/png;base64,iVBORwECAw==' });
+    assert.deepEqual(parseLogos(out, [dir + 'other.png']), {});
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // a reply cut off mid-file is dropped rather than handed to atob
+  assert.deepEqual(parseLogos(asked[0] + '\tiVBORwECA\n' + asked[0] + '\tiVBORwECAw===\n', asked), {});
 });
 
 /** A stand-in PalmServiceBridge answering the exec service with `reply`. */
