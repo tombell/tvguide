@@ -40,9 +40,10 @@ roughly the same time across channels.
   before the previous one ends (an overrun) starts where it ends.
 - The visible window is 2 hours, starting on a half hour. It can't start before the current half hour or run past
   the 72 hours of guide data.
-- **Left/Right** go to the previous or next cell. If that cell is outside the window, the window jumps to the half
-  hour of its start. The same happens when less than 10 minutes of it would show. At the end of a row's data, the
-  window scrolls by an hour.
+- **Left/Right** scroll the window by an hour while the focused cell runs past that edge of the window, keeping
+  focus on it. A long programme, or a channel off air overnight, therefore never makes the window jump past hours
+  other channels show. Otherwise they go to the previous or next cell. If less than 10 minutes of that cell would
+  show, the window scrolls an hour if that's enough, or else jumps to the half hour of its start.
 - Cells start at the current half hour. When a half hour passes, the window moves on with them before the next key
   or redraw is handled.
 - **Red** returns to now. **Green** and **Yellow** shift the window by a day either way.

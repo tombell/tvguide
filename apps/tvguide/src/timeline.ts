@@ -5,7 +5,7 @@ import type { Programme } from '@tvguide/tuner';
 
 export const HALF_HOUR = 1800;
 export const SPAN = 2 * 3600; // the width of the visible window
-export const STEP = 3600; // how far Left/Right scroll when a row has nothing further
+export const STEP = 3600; // how far Left/Right scroll through a cell longer than the window shows
 export const AHEAD = 72 * 3600; // as far as the guide data reaches
 const MIN_VISIBLE = 10 * 60; // a focused cell shows at least this much of itself, or the window moves to it
 
@@ -52,18 +52,29 @@ export function windowBounds(nowS: number) {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Left (-1) or Right (+1) within a row: the previous or next cell, scrolling the window to show it. */
+/** Left (-1) or Right (+1) within a row. While the focused cell runs past that edge of the window, the window scrolls
+ *  by STEP and focus stays, so a long programme or gap never jumps the window past what other rows show. Otherwise
+ *  focus moves to the previous or next cell, and the window moves only as far as it takes to show it. */
 export function moveHorizontal(cells: Cell[], view: View, dir: 1 | -1, nowS: number): View {
   const b = windowBounds(nowS);
   const i = indexAt(cells, view.anchor);
+  const cur = cells[i];
   const target = cells[i + dir];
-  if (!target) {
+  const runsOn = dir === 1 ? !cur || cur.end > view.ws + SPAN : !cur || cur.start < view.ws;
+  if (!target || runsOn) {
     const ws = clamp(view.ws + dir * STEP, b.min, b.max);
-    return { ws, anchor: clamp(view.anchor, ws, ws + SPAN - 1) };
+    // the anchor stays in the focused cell, and in view
+    const lo = Math.max(ws, cur ? cur.start : ws);
+    const hi = Math.min(ws + SPAN, cur ? cur.end : ws + SPAN) - 1;
+    if (ws !== view.ws || !target) return { ws, anchor: clamp(view.anchor, lo, Math.max(lo, hi)) };
   }
+  const shows = (ws: number) => Math.min(target.end, ws + SPAN) - Math.max(target.start, ws) >= Math.min(MIN_VISIBLE, target.end - target.start);
   let ws = view.ws;
-  const visible = Math.min(target.end, ws + SPAN) - Math.max(target.start, ws);
-  if (visible < Math.min(MIN_VISIBLE, target.end - target.start)) ws = clamp(floorHalfHour(target.start), b.min, b.max);
+  if (!shows(ws)) {
+    // one step if that's enough, else straight to the cell
+    const step = clamp(ws + dir * STEP, b.min, b.max);
+    ws = shows(step) ? step : clamp(floorHalfHour(target.start), b.min, b.max);
+  }
   return { ws, anchor: Math.max(target.start, ws) };
 }
 

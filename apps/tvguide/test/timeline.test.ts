@@ -17,16 +17,36 @@ test('a row’s gaps are filled so every moment has a cell', () => {
   assert.deepEqual(rowCells([], WS, WS + H).map(c => c.p), [null]);
 });
 
-test('Right onto a programme past the window scrolls the window to it', () => {
-  const cells = rowCells([p(WS, WS + H), p(WS + H, WS + 3 * H, 'long'), p(WS + 3 * H, WS + 4 * H, 'after')], WS, WS + 72 * H);
+test('Right scrolls through a programme longer than the window before moving on, and Left comes back the same way', () => {
+  const cells = rowCells([p(WS, WS + H), p(WS + H, WS + 4 * H, 'long'), p(WS + 4 * H, WS + 5 * H, 'after')], WS, WS + 72 * H);
+  const title = (v: { anchor: number }) => cells[indexAt(cells, v.anchor)].p?.title;
   let v = { ws: WS, anchor: NOW };
   v = moveHorizontal(cells, v, 1, NOW);
-  assert.deepEqual(v, { ws: WS, anchor: WS + H }); // 'long' starts inside the window: no scroll
+  assert.deepEqual([title(v), v.ws], ['long', WS]); // starts inside the window: no scroll
   v = moveHorizontal(cells, v, 1, NOW);
-  assert.equal(cells[indexAt(cells, v.anchor)].p?.title, 'after');
-  assert.equal(v.ws, WS + 3 * H);
+  assert.deepEqual([title(v), v.ws], ['long', WS + H]);
+  v = moveHorizontal(cells, v, 1, NOW);
+  assert.deepEqual([title(v), v.ws], ['long', WS + 2 * H]); // now ends inside the window
+  v = moveHorizontal(cells, v, 1, NOW);
+  assert.deepEqual([title(v), v.ws], ['after', WS + 3 * H]); // one step shows it
   v = moveHorizontal(cells, v, -1, NOW);
-  assert.equal(cells[indexAt(cells, v.anchor)].p?.title, 'long');
+  assert.deepEqual([title(v), v.ws], ['long', WS + 3 * H]);
+  v = moveHorizontal(cells, v, -1, NOW);
+  assert.deepEqual([title(v), v.ws], ['long', WS + 2 * H]);
+});
+
+test('a channel off air overnight never makes Right skip hours that other channels show', () => {
+  // on 23:30 to 00:30 (relative to WS), then nothing until 15:00 the next day
+  const cells = rowCells([p(WS, WS + H, 'late'), p(WS + 16 * H, WS + 17 * H, 'afternoon')], WS, WS + 72 * H);
+  let v = { ws: WS, anchor: NOW };
+  let seen = '';
+  for (let i = 0; i < 40 && seen !== 'afternoon'; i++) {
+    const next = moveHorizontal(cells, v, 1, NOW);
+    assert.ok(next.ws - v.ws <= SPAN, `jumped ${(next.ws - v.ws) / H} h at once`);
+    v = next;
+    seen = cells[indexAt(cells, v.anchor)].p?.title || '';
+  }
+  assert.equal(seen, 'afternoon');
 });
 
 test('the window never goes before the current half hour or past the guide data', () => {
