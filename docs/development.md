@@ -73,3 +73,19 @@ Install steps are in the root README. Things only a TV can confirm:
 5. Back returns to Hearth. Reopening is instant (the snapshot), including after standby.
 6. The Guide button, if mapped in Hearth, opens the guide, and pressing it again while open returns to now.
 7. Without the Homebrew Channel, the "Root access needed" message appears.
+
+## Probing guide data on the TV
+
+`tools/epg-probe.sh` asks LG's services for one channel, the same way the guide does, and prints its ids, its
+now/next rows and the start of its schedule. It's read-only.
+
+```fish
+ssh root@<tv-ip> sh -s -- "BBC ONE" < tools/epg-probe.sh
+```
+
+`tools/iepg-probe.sh` makes the schedule calls LG's own guide makes (`getCurrentNextEventList`, `getEventList`) for
+one channel, to compare with what the guide reads. Also read-only.
+
+```fish
+ssh root@<tv-ip> sh -s -- "BBC ONE" < tools/iepg-probe.sh
+```
