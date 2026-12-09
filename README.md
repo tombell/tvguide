@@ -59,9 +59,34 @@ It then appears in Hearth's app list like any other app.
 
 ### Guide button
 
-Hearth can open the guide from the remote's Guide button without changes: in Hearth, *Settings → System → Remote →
-Reassign remote buttons*, choose *Guide* and pick *TV Guide*. Hearth's mapping is volatile and reversible (see its
-`src/remap/README.md`).
+Hearth's button remapping can send the remote's Guide button to the guide. Neither Hearth nor the guide needs
+changing.
+
+1. In Hearth, open *Settings → System → Remote → Reassign remote buttons*.
+2. Choose *Guide* and pick *TV Guide*.
+3. If Guide isn't listed, or picking it doesn't work, use *Press a button to reassign it* and press Guide. Remotes
+   from different years send different key codes for the same printed button, and this records what yours sends.
+
+What happens then:
+
+- The button opens the guide from anywhere, including while watching Live TV, because Hearth catches it before the
+  TV's own handling. If the guide is already open, it goes back to now.
+- The change survives a restart, because Hearth adds a startup hook after the first reassignment.
+- Arrows, OK, Back, Home, the channel buttons, volume and the number keys can't be remapped, so the remote can't be
+  locked out.
+
+To undo it, turn *Reassigned buttons* off in the same screen, or over SSH:
+
+```fish
+ssh root@<tv-ip> "sh /media/developer/launcher-remap/apply.sh off; rm -f /var/lib/webosbrew/init.d/47-launcher-remap"
+```
+
+Limits:
+
+- **webOS 3:** this method doesn't exist there. Hearth's *Map additional keys* does the same job a different way.
+- **No Guide button:** some Magic Remotes don't have one. Reassign a colour button or an unused app button instead.
+
+Details are in Hearth's [`src/remap/README.md`](https://github.com/rudra-avatar/Hearth/blob/main/src/remap/README.md).
 
 ## Uninstall
 
