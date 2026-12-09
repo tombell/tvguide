@@ -19,11 +19,11 @@ rows and programmes instead of boxes, and one signal colour (red-orange) for wha
 - Type: Golos Text for words, IBM Plex Mono for times and channel numbers. Both are bundled in static weights,
   because the TV shouldn't need a network to draw text and Chromium 53 has no variable fonts. Only the Latin and
   Latin Extended subsets are included, and the Latin files are preloaded.
-- Programmes on now have a slightly lighter background and full-strength titles, plus a signal-coloured bar along
-  the bottom showing how much has elapsed.
+- Programmes on now have a slightly lighter background and full-strength titles. The part already shown is shaded a
+  touch lighter again. Only the now line and ruler tag use the signal colour, so it doesn't repeat down every row.
 - The focused cell is a solid paper-coloured block with dark text.
 - The focused row's channel number turns signal-coloured.
-- Gaps with no data are faint.
+- Gaps with no data are faint. A programme with no description shows none, not a placeholder.
 - The current time is a signal-coloured tag on the ruler, with a faint line down the grid. Half-hour marks under the
   tag are left out.
 

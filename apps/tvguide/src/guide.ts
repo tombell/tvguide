@@ -101,6 +101,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         const cls = 'cell' + (x.p ? '' : ' gap') + (x.p && x.start <= t && x.end > t ? ' live' : '') + (i === fi ? ' focus' : '') + (x.start < ws ? ' cut' : '');
         const title = x.p ? escapeHtml(x.p.title) : GAP_LABEL[tuner.scheduleState(c.id)];
         const time = x.p && width > 160 ? '<span class="time">' + clock(x.start) + '–' + clock(x.end) + '</span>' : '';
+        // the part already shown is shaded, so the now line alone marks the time
         const elapsed = x.p && x.start <= t && x.end > t ? '<i class="elapsed" style="width:' + Math.round((t - Math.max(x.start, ws)) * PPS) + 'px"></i>' : '';
         html += '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px"><span class="title">' + title + '</span>' + time + elapsed + '</div>';
       }
@@ -146,7 +147,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     els.details.innerHTML =
       '<div class="d-meta">' + chan + when + '<span class="d-status' + (live ? ' live' : '') + '">' + escapeHtml(status(p.start, p.end, t)) + '</span>' + progress + (p.genre ? '<span>' + escapeHtml(p.genre) + '</span>' : '') + '</div>' +
       '<h1 class="d-title">' + escapeHtml(p.title) + '</h1>' +
-      '<p class="d-desc' + (p.desc ? '' : ' muted') + '">' + escapeHtml(p.desc || 'No description available.') + '</p>';
+      (p.desc ? '<p class="d-desc">' + escapeHtml(p.desc) + '</p>' : '');
   }
 
   function renderStatus() {
