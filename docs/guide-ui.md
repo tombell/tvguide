@@ -1,0 +1,76 @@
+# Guide UI
+
+Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model), `format.ts`, `style.css`.
+
+## Layout
+
+Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `appinfo.json` asks for `1920x1080`.
+
+| Area | Top | Height |
+| --- | --- | --- |
+| Details panel: channel, day and time, status, progress, genre, title, description (3 lines) | 36 | 200 |
+| Time ruler (half hours) and the day being shown | 252 | 44 |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours | 300 | 720 |
+| Footer: key legend, status (updating / data unavailable) | 1030 | 36 |
+
+- Programmes on now have a lighter background.
+- The focused cell is inverted (light background, dark text) with an accent ring.
+- The focused row's channel cell has an accent bar.
+- Gaps with no data are dim and italic.
+- A vertical accent line marks the current time.
+
+CSS avoids anything Chromium 53 lacks: no grid, no flex `gap`, no `inset`. Positions are absolute.
+
+## Time model
+
+Focus is a channel row plus an **anchor time**, not a DOM element. The focused cell is whichever cell of that row
+covers the anchor. Data can therefore arrive or refresh at any moment without losing focus, and Up/Down keeps to
+roughly the same time across channels.
+
+- `rowCells` turns a channel's programmes into cells and fills every gap with a "no information" cell, so a row
+  always has something to focus and OK always has a channel to tune. Cells never overlap: a programme that starts
+  before the previous one ends (an overrun) starts where it ends.
+- The visible window is 2 hours, starting on a half hour. It can't start before the current half hour or run past
+  the 72 hours of guide data.
+- **Left/Right** go to the previous or next cell. If that cell is outside the window, the window jumps to the half
+  hour of its start. The same happens when less than 10 minutes of it would show. At the end of a row's data, the
+  window scrolls by an hour.
+- Cells start at the current half hour. When a half hour passes, the window moves on with them before the next key
+  or redraw is handled.
+- **Red** returns to now. **Green** and **Yellow** shift the window by a day either way.
+
+## Keys
+
+| Key | Code | Action |
+| --- | --- | --- |
+| Arrows | 37–40 | Move focus |
+| OK | 13 | Tune LG Live TV to the focused channel, then close |
+| CH+ / CH− | 33 / 34 | Page by 9 rows |
+| 0–9 | 48–57 | Type a channel number; jumps after 1.5 s |
+| Red / Green / Yellow | 403 / 404 / 405 | Now, +1 day, −1 day |
+| Back | 461 (Esc on desktop) | Cancel number entry, else close the app |
+
+Any other key cancels number entry. OK during number entry jumps at once.
+
+`disableBackHistoryAPI` is set so Back reaches the page. Closing with `window.close()` returns to the previous app
+(Hearth, or Live TV if the guide was opened from there). The pointer is never needed and doesn't move focus. With
+the Magic Remote pointer showing, OK arrives as a click, so a click anywhere acts as OK.
+
+## Rendering
+
+Only the 9 rows on screen exist. Every change redraws them, the ruler and the details panel from the data as one
+HTML string (a few dozen elements), so there's no per-element state to keep in step. Values are HTML-escaped.
+
+## Lifecycle
+
+- **Start:** draw the snapshot if there is one, otherwise "Loading channels…". Then refresh. Focus starts on the last
+  channel tuned.
+- **Errors with no channels:** a full-screen message for each case (not webOS, no root, no channels, service not
+  answering). OK retries. The screen doesn't retry on its own.
+- **Errors with channels:** the guide stays usable, and the footer says programme data is unavailable.
+- **Every 30 s while visible:** move the window forward if the half hour has passed, redraw, and refresh stale data.
+- **Gaps:** a gap's text says whether the channel's schedule was read and has nothing there, couldn't be read (retried
+  shortly), or is still loading.
+- **`visibilitychange`:** when hidden, stop the interval and schedule loading. Catch up when shown again.
+- **`webOSRelaunch`** (opened again while running, from Hearth or the Guide button; needs `handlesRelaunch` in
+  `appinfo.json`): back to now.

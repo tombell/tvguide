@@ -1,0 +1,63 @@
+# Architecture
+
+A single webOS web app with no background service. It reads the TV's tuner channels and programme data from LG's own
+services and hands playback to LG's Live TV app.
+
+```
+apps/tvguide (web app, one classic script)
+  guide.ts      grid, details panel, keys, lifecycle
+  timeline.ts   time window and focus movement (pure)
+  store.ts      snapshot in localStorage for an instant start
+        │
+packages/tuner (@tvguide/tuner)
+  tuner.ts      channels, now/next, schedules; parsing and caching
+  bridge.ts     luna(uri, payload, {appId}) → PalmServiceBridge, or root exec for allow-listed calls
+  luna.ts       one-shot PalmServiceBridge calls
+  mock.ts       fake TV for desktop development (not in the TV build)
+```
+
+## Data flow
+
+1. **Start.** `main.ts` loads the last snapshot (channels plus now/next) from localStorage into the tuner, and the guide
+   draws it at once. Nothing is fetched before the first frame.
+2. **Channels.** One `getChannelList` call, fresh for 30 minutes.
+3. **Now/next.** One or two `epgdb/find` calls cover every channel (`programPF`), fresh for 30 minutes. The snapshot
+   is saved only when channels or now/next actually changed.
+4. **Schedules.** `programSCH` can only be selected by channel, and the whole table is about 30,000 rows, so a
+   channel's schedule is read only when its row is on screen. Requests start 250 ms after focus settles, the
+   focused row first, at most two at a time. Each is kept for 30 minutes and not persisted.
+5. **Failures.** A failed read keeps the previous data and is retried after a minute, not on every key press. Each
+   read keeps when it last succeeded separately from when it may be tried again, so a failure never looks like fresh
+   or empty data, and a TV clock that went backwards counts as stale.
+6. **Tune.** OK launches `com.webos.app.livetv` with the channel's LG id. The guide closes once Live TV is in front
+   (it's hidden), or after 3 seconds.
+
+`tuner.programmes(id)` merges the channel's schedule with its now/next rows (one programme per start time), so a row
+shows now/next immediately and fills in when its schedule arrives.
+
+The snapshot is written only when channels or now/next were read successfully since it was last written, so a warm
+start doesn't rewrite it. Entries that don't look like programme lists are dropped when it's loaded.
+
+## Decisions
+
+- **Port, not reuse, of CleanYourTV's tuner code.** `tuner.js` from its tuner add-on is the reference for every LG
+  call. It's ported to TypeScript with the same queries, paging, filtering and cache rules. CleanYourTV's guide
+  frontend is bound to its own HTTP API and IPTV player, so the UI is new.
+- **No companion service.** The only privileged need is calling `epgdb` as `com.webos.service.iepg`. The Homebrew
+  Channel's exec service (already used by Hearth) does that, so there's no service to install, start or remove.
+  See [root-bridge.md](root-bridge.md).
+- **No framework.** Plain TypeScript and DOM keep the bundle about 15 KB and startup cheap on TV hardware.
+- **esbuild, one classic script.** webOS 4 (Chromium 53) has no module scripts, CSS grid or flex `gap`. esbuild
+  bundles to an IIFE targeting `chrome53`, which also lowers `async`/`await`, `?.` and `??`.
+- **webOS 4 and newer only.** webOS 3 (Chromium 38) would need a separate ES5 build. Hearth's legacy loader shows how,
+  if it's ever wanted.
+- **Hearth is untouched.** Hearth lists installed apps through `listLaunchPoints`, and its *Reassign remote buttons*
+  can already send the Guide button (`Key_webOS_TVGuide`) to any app.
+
+## Footprint
+
+- Storage: two localStorage keys in the app's own origin (`tvguide-snapshot-v1`, `tvguide-last-channel`), removed with
+  the app.
+- Timers: one 30-second interval while the app is visible (moves the now line, refreshes stale data), stopped when
+  hidden. A debounce for schedule loading and short toast and digit-entry timers.
+- Nothing is written outside the app, and no LG or Hearth settings are changed.
