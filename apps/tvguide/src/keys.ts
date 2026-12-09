@@ -17,7 +17,11 @@ export const KEY = {
 
 /** 0-9 from the number row or the remote's digits, or -1. */
 export function digit(code: number): number {
-  if (code >= 48 && code <= 57) return code - 48;
-  if (code >= 96 && code <= 105) return code - 96;
+  if (code >= 48 && code <= 57) {
+    return code - 48;
+  }
+  if (code >= 96 && code <= 105) {
+    return code - 96;
+  }
   return -1;
 }

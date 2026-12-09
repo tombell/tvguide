@@ -6,12 +6,12 @@ Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model),
 
 Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `appinfo.json` asks for `1920x1080`.
 
-| Area | Top | Height |
-| --- | --- | --- |
-| Details panel: channel, day and time, status, progress, genre, title, description (3 lines) | 36 | 200 |
-| Time ruler (half hours) and the day being shown | 252 | 44 |
-| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours | 300 | 720 |
-| Footer: key legend, status (updating / data unavailable) | 1030 | 36 |
+| Area                                                                                        | Top  | Height |
+| ------------------------------------------------------------------------------------------- | ---- | ------ |
+| Details panel: channel, day and time, status, progress, genre, title, description (3 lines) | 36   | 200    |
+| Time ruler (half hours) and the day being shown                                             | 252  | 44     |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours      | 300  | 720    |
+| Footer: key legend, status (updating / data unavailable)                                    | 1030 | 36     |
 
 The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
 rows and programmes instead of boxes, and one signal colour (red-orange) for what's on air.
@@ -52,14 +52,14 @@ roughly the same time across channels.
 
 ## Keys
 
-| Key | Code | Action |
-| --- | --- | --- |
-| Arrows | 37–40 | Move focus |
-| OK | 13 | Tune LG Live TV to the focused channel, then close |
-| CH+ / CH− | 33 / 34 | Page by 9 rows |
-| 0–9 | 48–57 | Type a channel number; jumps after 1.5 s |
-| Red / Green / Yellow | 403 / 404 / 405 | Now, +1 day, −1 day |
-| Back | 461 (Esc on desktop) | Cancel number entry, else close the app |
+| Key                  | Code                 | Action                                             |
+| -------------------- | -------------------- | -------------------------------------------------- |
+| Arrows               | 37–40                | Move focus                                         |
+| OK                   | 13                   | Tune LG Live TV to the focused channel, then close |
+| CH+ / CH−            | 33 / 34              | Page by 9 rows                                     |
+| 0–9                  | 48–57                | Type a channel number; jumps after 1.5 s           |
+| Red / Green / Yellow | 403 / 404 / 405      | Now, +1 day, −1 day                                |
+| Back                 | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.
 
@@ -80,8 +80,8 @@ HTML string (a few dozen elements), so there's no per-element state to keep in s
   answering). OK retries. The screen doesn't retry on its own.
 - **Errors with channels:** the guide stays usable, and the footer says programme data is unavailable.
 - **Every 30 s while visible:** move the window forward if the half hour has passed, redraw, and refresh stale data.
-- **Gaps:** a gap says *Loading…* while the channel's schedule is being read, *Couldn’t load* if reading it failed
-  (retried shortly), and *No information* only when the schedule was read and has nothing there. The details panel
+- **Gaps:** a gap says _Loading…_ while the channel's schedule is being read, _Couldn’t load_ if reading it failed
+  (retried shortly), and _No information_ only when the schedule was read and has nothing there. The details panel
   says the same at more length.
 - **`visibilitychange`:** when hidden, stop the interval and schedule loading. Catch up when shown again.
 - **`webOSRelaunch`** (opened again while running, from Hearth or the Guide button; needs `handlesRelaunch` in

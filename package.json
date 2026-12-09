@@ -2,6 +2,7 @@
   "name": "tvguide",
   "private": true,
   "description": "A fast TV guide for the built-in tuner of rooted LG webOS TVs, made for the Hearth launcher",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @tvguide/app dev",
@@ -9,12 +10,17 @@
     "package": "pnpm --filter @tvguide/app package",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "check": "pnpm format --check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
     "@types/node": "^26.6.11",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tsrs": "7.1.0-rc.2",
     "typescript": "^7.0.2"
   },
-  "license": "MIT",
   "packageManager": "pnpm@12.28.0"
 }

@@ -46,25 +46,25 @@ It then appears in Hearth's app list like any other app.
 
 ## Remote
 
-| Button | Action |
-| --- | --- |
-| ▲ ▼ | Channels |
-| ◀ ▶ | Programmes (the window scrolls as needed) |
-| OK | Watch the focused channel in LG Live TV |
-| CH + / − | Page through channels |
-| 0–9 | Jump to a channel number |
-| Red | Back to now |
-| Green / Yellow | Forward / back one day |
-| Back | Close (returns to Hearth) |
+| Button         | Action                                    |
+| -------------- | ----------------------------------------- |
+| ▲ ▼            | Channels                                  |
+| ◀ ▶            | Programmes (the window scrolls as needed) |
+| OK             | Watch the focused channel in LG Live TV   |
+| CH + / −       | Page through channels                     |
+| 0–9            | Jump to a channel number                  |
+| Red            | Back to now                               |
+| Green / Yellow | Forward / back one day                    |
+| Back           | Close (returns to Hearth)                 |
 
 ### Guide button
 
 Hearth's button remapping can send the remote's Guide button to the guide. Neither Hearth nor the guide needs
 changing.
 
-1. In Hearth, open *Settings → System → Remote → Reassign remote buttons*.
-2. Choose *Guide* and pick *TV Guide*.
-3. If Guide isn't listed, or picking it doesn't work, use *Press a button to reassign it* and press Guide. Remotes
+1. In Hearth, open _Settings → System → Remote → Reassign remote buttons_.
+2. Choose _Guide_ and pick _TV Guide_.
+3. If Guide isn't listed, or picking it doesn't work, use _Press a button to reassign it_ and press Guide. Remotes
    from different years send different key codes for the same printed button, and this records what yours sends.
 
 What happens then:
@@ -75,7 +75,7 @@ What happens then:
 - Arrows, OK, Back, Home, the channel buttons, volume and the number keys can't be remapped, so the remote can't be
   locked out.
 
-To undo it, turn *Reassigned buttons* off in the same screen, or over SSH:
+To undo it, turn _Reassigned buttons_ off in the same screen, or over SSH:
 
 ```fish
 ssh root@<tv-ip> "sh /media/developer/launcher-remap/apply.sh off; rm -f /var/lib/webosbrew/init.d/47-launcher-remap"
@@ -83,7 +83,7 @@ ssh root@<tv-ip> "sh /media/developer/launcher-remap/apply.sh off; rm -f /var/li
 
 Limits:
 
-- **webOS 3:** this method doesn't exist there. Hearth's *Map additional keys* does the same job a different way.
+- **webOS 3:** this method doesn't exist there. Hearth's _Map additional keys_ does the same job a different way.
 - **No Guide button:** some Magic Remotes don't have one. Reassign a colour button or an unused app button instead.
 
 Details are in Hearth's [`src/remap/README.md`](https://github.com/rudra-avatar/Hearth/blob/main/src/remap/README.md).
