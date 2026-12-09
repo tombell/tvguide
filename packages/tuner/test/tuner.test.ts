@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { RootUnavailableError, type Luna, type LunaReply } from '../src/bridge.ts';
+import { createTuner, FRESH_MS, parseTime } from '../src/tuner.ts';
+
+const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
+const tv = (h: number, m: number) => `2026,12,09,${h},${m},00`;
+const NAMES = { channelId: 4, channelNumber: 3, channelName: 1, signalChannelId: 0, majorNumber: 2, minorNumber: 5 };
+
+/** A fake Luna that answers from handlers and records each call. */
+function fake(handlers: Record<string, (p: any) => LunaReply | Promise<LunaReply>>) {
+  const calls: { uri: string; payload: any; appId?: string }[] = [];
+  const luna: Luna = async (uri, payload, opts = {}) => {
+    calls.push({ uri, payload, appId: opts.appId });
+    const h = Object.keys(handlers).find(k => uri.endsWith(k));
+    if (!h) throw new Error('unexpected ' + uri);
+    return handlers[h](payload);
+  };
+  return { luna, calls };
+}
+
+const channelList = (p: any) =>
+  p.attribute.length
+    ? { returnValue: true, names: NAMES, values: [] } // the "not skipped, not hidden" filter matches nothing on some TVs
+    : {
+        returnValue: true,
+        names: NAMES,
+        values: [
+          ['s2', 'BBC TWO', 2, '2', 'c2', 0],
+          ['s1', 'BBC ONE', 1, '1', 'c1', 0],
+          ['s1', 'BBC ONE duplicate', 1, '1', 'c1', 0],
+          ['s3', 'BBC ONE HD', 101, '101', 'c3', 0],
+        ],
+      };
+
+test('reads channels in the viewer’s order, falling back to the unfiltered list', async () => {
+  const { luna, calls } = fake({ '/getChannelList': channelList });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  assert.deepEqual(t.channels().map(c => [c.id, c.name, c.cid]), [['s1', 'BBC ONE', 'c1'], ['s2', 'BBC TWO', 'c2'], ['s3', 'BBC ONE HD', 'c3']]);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(c => c.appId === 'com.webos.service.iepg'));
+});
+
+test('a schedule is read page by page and merged with now/next without duplicates', async () => {
+  const sch = [
+    { signalChannelId: 's1', programName: 'News', startTime: tv(20, 0), endTime: tv(20, 30), description: 'Headlines' },
+    { signalChannelId: 's1', programName: 'Film', startTime: tv(20, 30), endTime: tv(22, 0) },
+    { signalChannelId: 's1', programName: 'Late', startTime: tv(22, 0), endTime: tv(23, 0) },
+  ];
+  const { luna, calls } = fake({
+    '/getChannelList': channelList,
+    '/find': ({ query }) => {
+      if (query.from.includes('programPF')) return { returnValue: true, results: sch.slice(0, 2) };
+      const from = Number(query.page || 0);
+      return from === 0 ? { returnValue: true, results: sch.slice(0, 2), next: '2' } : { returnValue: true, results: sch.slice(2) };
+    },
+  });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  await t.ensureNowNext();
+  assert.deepEqual(t.programmes('s1').map(p => p.title), ['News', 'Film']);
+  await t.ensureSchedule('s1');
+  assert.deepEqual(t.programmes('s1').map(p => [p.title, p.start]), [['News', parseTime(tv(20, 0))], ['Film', parseTime(tv(20, 30))], ['Late', parseTime(tv(22, 0))]]);
+  assert.equal(t.programmes('s1')[0].desc, 'Headlines');
+  const pages = calls.filter(c => c.uri.endsWith('/find') && c.payload.query.from.includes('SCH'));
+  assert.deepEqual(pages.map(c => c.payload.query.page), [undefined, '2']);
+  assert.deepEqual(pages[0].payload.query.where, [{ prop: 'signalChannelId', op: '=', val: 's1' }]);
+});
+
+test('data is cached for half an hour; a failure keeps the old data and retries after a minute', async () => {
+  let now = T0;
+  let fail = false;
+  const { luna, calls } = fake({
+    '/getChannelList': channelList,
+    '/find': () => (fail ? { returnValue: false, errorText: 'busy' } : { returnValue: true, results: [{ signalChannelId: 's1', programName: 'News', startTime: tv(20, 0), endTime: tv(21, 0) }] }),
+  });
+  const pfCalls = () => calls.filter(c => c.uri.endsWith('/find')).length;
+  const t = createTuner({ luna, now: () => now });
+  await t.ensureChannels();
+  await t.ensureNowNext();
+  now += FRESH_MS - 1000;
+  await t.ensureNowNext();
+  assert.equal(pfCalls(), 1);
+
+  now += 2000;
+  fail = true;
+  await t.ensureNowNext();
+  assert.equal(pfCalls(), 2);
+  assert.equal(t.pfError()?.message, 'busy');
+  assert.equal(t.programmes('s1')[0].title, 'News');
+  now += 30 * 1000;
+  await t.ensureNowNext();
+  assert.equal(pfCalls(), 2);
+  now += 31 * 1000;
+  fail = false;
+  await t.ensureNowNext();
+  assert.equal(pfCalls(), 3);
+  assert.equal(t.pfError(), null);
+});
+
+test('errors are told apart: no root, no channels', async () => {
+  const noRoot = createTuner({ luna: fake({ '/getChannelList': () => Promise.reject(new RootUnavailableError('Service does not exist')) }).luna });
+  await noRoot.ensureChannels();
+  assert.equal(noRoot.error()?.kind, 'root');
+
+  const empty = createTuner({ luna: fake({ '/getChannelList': () => ({ returnValue: true, names: NAMES, values: [] }) }).luna });
+  await empty.ensureChannels();
+  assert.equal(empty.error()?.kind, 'empty');
+});
+
+test('tune opens LG Live TV on the channel’s own id', async () => {
+  const { luna, calls } = fake({ '/getChannelList': channelList, '/launch': () => ({ returnValue: true }) });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  assert.deepEqual(await t.tune('s2'), { ok: true });
+  const launch = calls.find(c => c.uri.endsWith('/launch'));
+  assert.deepEqual(launch?.payload, { id: 'com.webos.app.livetv', params: { id: 'channelChange', channelId: 'c2' } });
+  assert.equal(launch?.appId, undefined);
+  assert.equal((await t.tune('nope')).ok, false);
+});
+
+test('a schedule that failed to load is reported as failed, retried after a minute, then loaded', async () => {
+  let now = T0;
+  let fail = true;
+  const { luna } = fake({
+    '/getChannelList': channelList,
+    '/find': () => (fail ? { returnValue: false, errorText: 'busy' } : { returnValue: true, results: [{ signalChannelId: 's1', programName: 'News', startTime: tv(20, 0), endTime: tv(21, 0) }] }),
+  });
+  const t = createTuner({ luna, now: () => now });
+  await t.ensureChannels();
+  assert.equal(t.scheduleState('s1'), 'pending');
+  assert.equal(t.scheduleDue('s1'), true);
+  await t.ensureSchedule('s1');
+  assert.equal(t.scheduleState('s1'), 'failed');
+  assert.equal(t.scheduleDue('s1'), false);
+  now += 61 * 1000;
+  assert.equal(t.scheduleDue('s1'), true);
+  fail = false;
+  await t.ensureSchedule('s1');
+  assert.equal(t.scheduleState('s1'), 'loaded');
+  assert.equal(t.programmes('s1')[0].title, 'News');
+});
+
+test('a snapshot is used while fresh, refreshed when stale or from a clock that went back, and bad entries are dropped', async () => {
+  let now = T0;
+  const { luna, calls } = fake({ '/getChannelList': channelList, '/find': () => ({ returnValue: true, results: [] }) });
+  const source = createTuner({ luna, now: () => now });
+  await source.ensureChannels();
+  await source.ensureNowNext();
+  const snap = source.snapshot();
+  snap.pf = { s1: [{ start: 1, end: 2, title: 'ok', desc: '', genre: '' }], s2: 'corrupt' as never };
+  const before = calls.length;
+
+  const t = createTuner({ luna, now: () => now });
+  t.hydrate(snap);
+  await t.ensureChannels();
+  await t.ensureNowNext();
+  assert.equal(calls.length, before);
+  assert.equal(t.channels().length, 3);
+  assert.deepEqual(t.programmes('s2'), []);
+
+  now = T0 - 3600 * 1000; // the TV's clock is behind the snapshot
+  await t.ensureNowNext();
+  assert.equal(calls.length, before + 1);
+});
