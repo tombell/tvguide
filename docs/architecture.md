@@ -54,7 +54,7 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
   bundles to an IIFE targeting `chrome53`, which also lowers `async`/`await`, `?.` and `??`.
 - **webOS 4 and newer only.** webOS 3 (Chromium 38) would need a separate ES5 build. Hearth's legacy loader shows how,
   if it's ever wanted.
-- **Hearth is untouched.** Hearth lists installed apps through `listLaunchPoints`, and its *Reassign remote buttons*
+- **Hearth is untouched.** Hearth lists installed apps through `listLaunchPoints`, and its _Reassign remote buttons_
   can already send the Guide button (`Key_webOS_TVGuide`) to any app.
 
 ## Footprint

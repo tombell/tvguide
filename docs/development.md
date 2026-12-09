@@ -4,9 +4,9 @@
 
 pnpm workspace (`pnpm-workspace.yaml`), with node and pnpm pinned in `mise.toml`.
 
-| Path | Package | Contents |
-| --- | --- | --- |
-| `apps/tvguide` | `@tvguide/app` | The webOS app, build script, icons, packaging |
+| Path             | Package          | Contents                                                     |
+| ---------------- | ---------------- | ------------------------------------------------------------ |
+| `apps/tvguide`   | `@tvguide/app`   | The webOS app, build script, icons, packaging                |
 | `packages/tuner` | `@tvguide/tuner` | LG data access, root bridge, fake TV (`@tvguide/tuner/mock`) |
 
 Packages export TypeScript source directly. esbuild bundles it for the TV, and Node runs it in tests with its

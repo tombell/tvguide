@@ -5,22 +5,36 @@ asks the same services LG's own guide (`com.webos.app.livemenu`) uses. The appro
 request 144). The event-list calls and logo paths were read from LG's guide on a TV. None of these endpoints or
 payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
 
-| Purpose | URI | Caller |
-| --- | --- | --- |
-| Channels | `luna://com.webos.service.iepg/getChannelList` | `com.webos.service.iepg` (root bridge) |
-| Now/next | `luna://com.webos.service.iepg/getCurrentNextEventList` | `com.webos.service.iepg` (root bridge, required) |
-| Schedules | `luna://com.webos.service.iepg/getEventList` | `com.webos.service.iepg` (root bridge, required) |
-| Now/next, schedules (broadcast) | `luna://com.webos.epgdb/find` | `com.webos.service.iepg` (root bridge, required) |
-| Tune | `luna://com.webos.applicationManager/launch` | the app itself |
+| Purpose                         | URI                                                     | Caller                                           |
+| ------------------------------- | ------------------------------------------------------- | ------------------------------------------------ |
+| Channels                        | `luna://com.webos.service.iepg/getChannelList`          | `com.webos.service.iepg` (root bridge)           |
+| Now/next                        | `luna://com.webos.service.iepg/getCurrentNextEventList` | `com.webos.service.iepg` (root bridge, required) |
+| Schedules                       | `luna://com.webos.service.iepg/getEventList`            | `com.webos.service.iepg` (root bridge, required) |
+| Now/next, schedules (broadcast) | `luna://com.webos.epgdb/find`                           | `com.webos.service.iepg` (root bridge, required) |
+| Tune                            | `luna://com.webos.applicationManager/launch`            | the app itself                                   |
 
 ## Channels
 
 ```json
 {
-  "dataType": 0, "sort": 0,
-  "attribute": [{"filterType": "skipped", "value": false}, {"filterType": "Invisible", "value": false}],
-  "channelGroup": ["All"], "channelMode": ["Tuner"],
-  "requestField": ["channelId", "channelNumber", "channelName", "signalChannelId", "majorNumber", "minorNumber", "channelMode", "imgUrl"],
+  "dataType": 0,
+  "sort": 0,
+  "attribute": [
+    { "filterType": "skipped", "value": false },
+    { "filterType": "Invisible", "value": false }
+  ],
+  "channelGroup": ["All"],
+  "channelMode": ["Tuner"],
+  "requestField": [
+    "channelId",
+    "channelNumber",
+    "channelName",
+    "signalChannelId",
+    "majorNumber",
+    "minorNumber",
+    "channelMode",
+    "imgUrl"
+  ],
   "format": 1
 }
 ```
@@ -86,7 +100,7 @@ reaches only about 12 hours ahead.
 ## Tuning
 
 ```json
-{"id": "com.webos.app.livetv", "params": {"id": "channelChange", "channelId": "<channelId>"}}
+{ "id": "com.webos.app.livetv", "params": { "id": "channelChange", "channelId": "<channelId>" } }
 ```
 
 This goes to `applicationManager/launch` as an ordinary app call (no root). Behaviour when Live TV is already open, or
