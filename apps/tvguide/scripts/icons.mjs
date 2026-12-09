@@ -1,4 +1,6 @@
-// Draws the app icons (public/icon.png 80×80, public/largeIcon.png 130×130): rows of a guide with a "now" line.
+// Draws the app icons (public/icon.png 80×80, public/largeIcon.png 130×130):
+// staggered listings rows in warm paper ink (#ede8dd) on near-black (#0d0c0a) with a time-ruler caret
+// and an inset signal pip (#ff5233) that punches out cleanly in Hearth's mono icon mode.
 // Run with `node scripts/icons.mjs` after changing the drawing; the PNGs are committed.
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -22,32 +24,64 @@ const chunk = (type, data) => {
   return Buffer.concat([len, td, c]);
 };
 
+const BG = [13, 12, 10];       // #0d0c0a
+const INK = [237, 232, 221];   // #ede8dd
+const SIGNAL = [255, 82, 51];  // #ff5233
+
+const inRound = (x, y, x0, y0, w, h, r) => {
+  const x1 = x0 + w, y1 = y0 + h;
+  if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+  const cx = Math.max(x0 + r, Math.min(x1 - r, x));
+  const cy = Math.max(y0 + r, Math.min(y1 - r, y));
+  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+};
+
+// Downward time-ruler caret: top edge y = 19.5, apex at (48.5, 26.5), width 10.
+const inCaret = (x, y) => {
+  if (y < 19.5 || y > 26.5) return false;
+  const half = 5 * (1 - (y - 19.5) / 7);
+  return Math.abs(x - 48.5) <= half;
+};
+
+const bars = [
+  [16, 31.5, 41, 13, 3.5],
+  [62, 31.5, 22, 13, 3.5],
+  [16, 49.5, 20, 13, 3.5],
+  [41, 49.5, 43, 13, 3.5],
+  [16, 67.5, 33, 13, 3.5],
+  [54, 67.5, 30, 13, 3.5],
+];
+
+const sample = (ux, uy) => {
+  if ((ux - 48.5) ** 2 + (uy - 56) ** 2 <= 3.2 ** 2) return SIGNAL;
+  if (inCaret(ux, uy)) return INK;
+  for (const [x, y, w, h, r] of bars) if (inRound(ux, uy, x, y, w, h, r)) return INK;
+  return BG;
+};
+
 function draw(size) {
   const px = new Uint8Array(size * size * 4);
-  const u = size / 80; // drawn on an 80-unit canvas
-  const inRound = (x, y, x0, y0, x1, y1, r) => {
-    if (x < x0 || x >= x1 || y < y0 || y >= y1) return false;
-    const cx = Math.max(x0 + r, Math.min(x1 - r, x)), cy = Math.max(y0 + r, Math.min(y1 - r, y));
-    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-  };
-  const shapes = [
-    [0, 0, 80, 80, 14, [10, 12, 15]],
-    [14, 18, 40, 28, 3, [95, 176, 255]],
-    [42, 18, 66, 28, 3, [60, 72, 88]],
-    [14, 35, 30, 45, 3, [60, 72, 88]],
-    [32, 35, 66, 45, 3, [238, 241, 245]],
-    [14, 52, 52, 62, 3, [60, 72, 88]],
-    [54, 52, 66, 62, 3, [60, 72, 88]],
-  ];
-  for (let y = 0; y < size; y++)
+  const u = size / 100; // drawn on a 100-unit canvas
+  const aa = 4; // 4×4 supersampling for crisp anti-aliased edges
+  const inv = 1 / (aa * aa);
+  for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const ux = (x + 0.5) / u, uy = (y + 0.5) / u, i = (y * size + x) * 4;
-      for (const [x0, y0, x1, y1, r, rgb] of shapes)
-        if (inRound(ux, uy, x0, y0, x1, y1, r)) {
-          px.set([...rgb, 255], i);
+      let r = 0, g = 0, b = 0;
+      for (let sy = 0; sy < aa; sy++) {
+        const uy = (y + (sy + 0.5) / aa) / u;
+        for (let sx = 0; sx < aa; sx++) {
+          const ux = (x + (sx + 0.5) / aa) / u;
+          const c = sample(ux, uy);
+          r += c[0]; g += c[1]; b += c[2];
         }
-      if (ux >= 35 && ux < 37 && uy >= 13 && uy < 67) px.set([95, 176, 255, 255], i);
+      }
+      const i = (y * size + x) * 4;
+      px[i] = Math.round(r * inv);
+      px[i + 1] = Math.round(g * inv);
+      px[i + 2] = Math.round(b * inv);
+      px[i + 3] = 255;
     }
+  }
   const raw = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) Buffer.from(px.buffer, y * size * 4, size * 4).copy(raw, y * (size * 4 + 1) + 1);
   const ihdr = Buffer.alloc(13);
