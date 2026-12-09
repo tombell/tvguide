@@ -2,8 +2,8 @@
 
 Every call here is taken from CleanYourTV's tuner add-on (`addons/catalog/tuner/tuner.js` and its `addon.json`), which
 asks the same services LG's own guide (`com.webos.app.livemenu`) uses. The approach is Tech-Dex's (CleanYourTV pull
-request 144). The event-list calls and logo paths were read from LG's guide on a TV (`tools/iepg-probe.sh`,
-`tools/logo-probe.sh`). None of these endpoints or payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
+request 144). The event-list calls and logo paths were read from LG's guide on a TV. None of these endpoints or
+payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
 
 | Purpose | URI | Caller |
 | --- | --- | --- |
