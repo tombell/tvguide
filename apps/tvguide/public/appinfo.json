@@ -1,0 +1,18 @@
+{
+  "id": "dev.tombell.tvguide",
+  "version": "0.1.0",
+  "vendor": "tombell",
+  "type": "web",
+  "main": "index.html",
+  "title": "TV Guide",
+  "appDescription": "A fast guide for the TV's own tuner: channels, now and next, and the schedule.",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#0a0c0f",
+  "bgColor": "#0a0c0f",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": true,
+  "transparent": false,
+  "requiredMemory": 20
+}

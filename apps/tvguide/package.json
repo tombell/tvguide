@@ -1,0 +1,20 @@
+{
+  "name": "@tvguide/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/build.mjs --dev",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "package": "pnpm build && ares-package dist -o build --no-minify",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tvguide/tuner": "workspace:*"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "^3.2.6",
+    "esbuild": "^0.28.2"
+  }
+}

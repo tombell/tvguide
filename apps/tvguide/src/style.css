@@ -1,0 +1,64 @@
+/* Drawn for 1920 × 1080 (scaled by main.ts). No grid layout or flex gap: Chromium 53 (webOS 4) lacks both. */
+:root {
+  --bg: #0a0c0f;
+  --panel: #12161b;
+  --cell: #1a2028;
+  --cell-live: #22303d;
+  --gap: #11151a;
+  --text: #eef1f5;
+  --dim: #8d98a6;
+  --faint: #5b6572;
+  --accent: #5fb0ff;
+  --focus-bg: #f4f6f9;
+  --focus-text: #0a0c0f;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--text); font-family: 'LG Smart UI', 'Museo Sans', 'Helvetica Neue', Arial, sans-serif; cursor: default; }
+#app { position: relative; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--bg); }
+
+.details { position: absolute; left: 48px; right: 48px; top: 36px; height: 200px; overflow: hidden; }
+.d-meta { font-size: 24px; color: var(--dim); height: 34px; line-height: 34px; white-space: nowrap; overflow: hidden; }
+.d-meta > span { margin-right: 28px; vertical-align: middle; }
+.d-ch { color: var(--text); font-weight: 600; }
+.d-status.live { color: var(--accent); font-weight: 600; }
+.d-bar { display: inline-block; width: 140px; height: 6px; background: #2a3340; border-radius: 3px; overflow: hidden; }
+.d-bar i { display: block; height: 100%; background: var(--accent); }
+.d-genre { border: 1px solid #3a4452; border-radius: 4px; padding: 0 10px; font-size: 20px; }
+.d-title { margin: 6px 0 10px; font-size: 48px; line-height: 58px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-desc { margin: 0; font-size: 26px; line-height: 34px; color: #c7cfd9; max-width: 1500px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.muted { color: var(--faint) !important; }
+
+.ruler { position: absolute; left: 48px; top: 252px; width: 1824px; height: 44px; }
+.ruler .day { position: absolute; left: 0; top: 6px; font-size: 24px; font-weight: 600; }
+.ruler .mark { position: absolute; top: 6px; padding-left: 10px; border-left: 2px solid #2f3946; font-size: 22px; color: var(--dim); line-height: 30px; }
+
+.grid { position: absolute; left: 48px; top: 300px; width: 1824px; height: 720px; overflow: hidden; }
+.row { position: absolute; left: 0; width: 1824px; height: 80px; }
+.ch { position: absolute; left: 0; top: 0; width: 320px; height: 72px; background: var(--panel); border-radius: 6px; white-space: nowrap; overflow: hidden; line-height: 72px; }
+.ch .num { display: inline-block; width: 76px; padding-left: 18px; box-sizing: border-box; font-size: 24px; color: var(--dim); }
+.ch .name { font-size: 26px; font-weight: 600; }
+.row.current .ch { background: #1f2731; box-shadow: inset 4px 0 0 var(--accent); }
+.tl { position: absolute; left: 328px; top: 0; width: 1496px; height: 72px; }
+.cell { position: absolute; top: 0; height: 72px; box-sizing: border-box; padding: 9px 16px 0; background: var(--cell); border-radius: 6px; overflow: hidden; white-space: nowrap; }
+.cell .title { display: block; font-size: 26px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; }
+.cell .time { display: block; font-size: 19px; line-height: 24px; color: var(--dim); }
+.cell.live { background: var(--cell-live); }
+.cell.gap { background: var(--gap); }
+.cell.gap .title { color: var(--faint); font-style: italic; }
+.cell.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cell.focus { background: var(--focus-bg); color: var(--focus-text); box-shadow: 0 0 0 3px var(--accent); }
+.cell.focus .time, .cell.focus.gap .title { color: #4a5563; }
+.now { position: absolute; top: 0; width: 3px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+
+.footer { position: absolute; left: 48px; right: 48px; top: 1030px; height: 36px; font-size: 21px; color: var(--dim); white-space: nowrap; }
+.footer b { color: var(--text); font-weight: 600; margin: 0 6px 0 18px; }
+.footer b:first-child { margin-left: 0; }
+.k-red { color: #e5484d !important; } .k-green { color: #46a758 !important; } .k-yellow { color: #f5d90a !important; }
+.status { position: absolute; right: 0; top: 0; color: var(--accent); }
+
+.message { position: absolute; left: 360px; right: 360px; top: 360px; text-align: center; }
+.message h1 { font-size: 44px; margin: 0 0 20px; }
+.message p { font-size: 28px; line-height: 40px; color: #c7cfd9; margin: 0 0 16px; }
+.message .hint { color: var(--dim); white-space: pre; }
+.toast { position: absolute; right: 48px; top: 36px; padding: 14px 26px; background: #222b35; border-radius: 8px; font-size: 28px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+[hidden] { display: none !important; }
