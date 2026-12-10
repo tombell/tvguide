@@ -59,8 +59,8 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 
 ## Footprint
 
-- Storage: two localStorage keys in the app's own origin (`tvguide-snapshot-v4`, `tvguide-last-channel`), removed with
-  the app.
+- Storage: three localStorage keys in the app's own origin (`tvguide-snapshot-v4`, `tvguide-last-channel`,
+  `tvguide-logos-v1`), removed with the app.
 - Timers: one 30-second interval while the app is visible (moves the now line, refreshes stale data), stopped when
   hidden. A debounce for schedule loading and short toast and digit-entry timers.
 - Nothing is written outside the app, and no LG or Hearth settings are changed.

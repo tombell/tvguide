@@ -3,6 +3,7 @@ import type { Snapshot } from "@tvguide/tuner";
 const KEY = "tvguide-snapshot-v4";
 const OLD_KEYS = ["tvguide-snapshot-v1", "tvguide-snapshot-v2", "tvguide-snapshot-v3"];
 const LAST = "tvguide-last-channel";
+const LOGOS = "tvguide-logos-v1";
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
 function get(key: string): string | null {
@@ -54,3 +55,35 @@ export function saveSnapshot(s: Snapshot): void {
 
 export const lastChannel = () => get(LAST);
 export const setLastChannel = (id: string) => set(LAST, id);
+
+export interface SavedLogos {
+  [path: string]: string;
+}
+
+/** Logos saved by path. LG's logo file names carry a version, so a saved copy never goes stale. */
+export function loadSavedLogos(): SavedLogos {
+  const out: SavedLogos = {};
+  try {
+    // collect the string values of the saved { path: data URL } object
+    JSON.parse(get(LOGOS) || "{}", (key: string, value: unknown) => {
+      if (key && typeof value === "string") {
+        out[key] = value;
+      }
+      return value;
+    });
+  } catch {
+    // start without saved logos
+  }
+  return out;
+}
+
+/** Saves the logos of the paths still in the channel list, dropping the rest. */
+export function saveSavedLogos(logos: SavedLogos, paths: Array<string>): void {
+  const keep: SavedLogos = {};
+  for (const p of paths) {
+    if (typeof logos[p] === "string" && logos[p].indexOf("data:image/png;base64,") === 0) {
+      keep[p] = logos[p];
+    }
+  }
+  set(LOGOS, JSON.stringify(keep));
+}

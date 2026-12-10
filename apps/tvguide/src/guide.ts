@@ -3,7 +3,14 @@ import type { Channel, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner"
 
 import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
-import { lastChannel, saveSnapshot, setLastChannel } from "./store.ts";
+import { shrinkLogo } from "./logo.ts";
+import {
+  lastChannel,
+  loadSavedLogos,
+  saveSavedLogos,
+  saveSnapshot,
+  setLastChannel,
+} from "./store.ts";
 import {
   atNow,
   indexAt,
@@ -26,6 +33,8 @@ const DIGIT_MS = 1500;
 const SCHEDULE_DELAY_MS = 250;
 const SCHEDULE_PARALLEL = 2;
 const CLOSE_FALLBACK_MS = 3000;
+const LOGO_SAVE_DELAY_MS = 2000;
+const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger failed to shrink
 const NOW_TAG_W = 96;
 
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -160,9 +169,31 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   let inFlight = 0;
   let busy = false;
   let tuning = false;
+  // path -> blob URL, or false when the TV has no such file; saved copies are ready for the first frame
   const logos: Record<string, string | false> = {};
+  const savedLogos = loadSavedLogos();
+  Object.keys(savedLogos).forEach((p) => {
+    const url = blobUrl(savedLogos[p]);
+    if (url) {
+      logos[p] = url;
+    }
+  });
   let logosBusy = false;
   let logosRetryAt = 0;
+  let logosSaveTimer = 0;
+  function keepLogo(path: string, data: string) {
+    if (data.length > LOGO_MAX_SAVED) {
+      return;
+    }
+    savedLogos[path] = data;
+    clearTimeout(logosSaveTimer);
+    logosSaveTimer = window.setTimeout(() => {
+      const paths = channels()
+        .map((c) => c.logo)
+        .filter(Boolean);
+      saveSavedLogos(savedLogos, paths);
+    }, LOGO_SAVE_DELAY_MS);
+  }
   const snapKey = () => tuner.snapshot().channelsAt + ":" + tuner.snapshot().pfAt;
   let savedKey = snapKey();
 
@@ -319,7 +350,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     };
     readLogos(want).then(
       (found) => {
-        want.forEach((p) => (logos[p] = found[p] ? blobUrl(found[p]) : false));
+        want.forEach((p) => {
+          logos[p] = found[p] ? blobUrl(found[p]) : false;
+          if (found[p]) {
+            void shrinkLogo(found[p]).then((small) => keepLogo(p, small));
+          }
+        });
         done();
       },
       () => {

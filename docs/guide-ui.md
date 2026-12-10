@@ -24,6 +24,10 @@ rows and programmes instead of boxes, and one signal colour (red-orange) for wha
 - The focused cell is a solid paper-coloured block with dark text.
 - Each row shows the channel's logo in place of its name, as LG's guide does, using the logo files LG keeps on the
   TV. A channel without a logo, or whose logo fails to load, shows its name. The details panel always shows the name.
+- Logos are read through the root bridge for the rows on screen and a page either side. Each one is scaled down to
+  its 244 × 56 box and saved (`tvguide-logos-v1`, about 3–4 KB a logo), so later launches draw them in the first
+  frame. LG's logo file names carry a version, so a saved logo never goes stale; logos of channels no longer in the
+  list are dropped when the saved set is next written.
 - The focused row's channel number turns signal-coloured.
 - Gaps with no data are faint. A programme with no description shows none, not a placeholder.
 - The current time is a signal-coloured tag on the ruler, with a faint line down the grid. Half-hour marks under the
