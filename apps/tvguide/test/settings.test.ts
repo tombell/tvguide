@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, "localStorage", {
   },
 });
 
-const def = (key: string) => SETTINGS.filter((d) => d.key === key)[0];
+const def = (key: string) => SETTINGS.find((d) => d.key === key)!;
 
 void test("the blue key's old show-all choice carries over into settings once", () => {
   items.clear();

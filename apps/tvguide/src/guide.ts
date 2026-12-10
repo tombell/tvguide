@@ -282,7 +282,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     setFavouriteGroup(g);
   }
   const groupName = (g: string) => {
-    const found = tuner.groups().filter((x) => x.id === g)[0];
+    const found = tuner.groups().find((x) => x.id === g);
     return found ? found.name : "Favourites " + (GROUPS.indexOf(g) + 1);
   };
   // favourite groups with channels in them, in LG's order

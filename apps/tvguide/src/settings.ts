@@ -84,7 +84,7 @@ export function step(s: Settings, d: SettingDef, dir: 1 | -1): Settings {
 }
 
 export function label(s: Settings, d: SettingDef): string {
-  const found = d.options.filter((o) => o.value === s[d.key])[0];
+  const found = d.options.find((o) => o.value === s[d.key]);
   return found ? found.label : "";
 }
 
