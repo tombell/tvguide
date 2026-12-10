@@ -76,6 +76,18 @@ reaches only about 12 hours ahead.
 - Both answer only LG's own apps or `com.webos.service.iepg`; a plain app call gets "Denied method call".
 - Items are in `programList`, with the same fields as `epgdb` rows (`signalChannelId`, `programName`, `startTime`,
   `endTime`, `description`), plus `oGenreName` for the genre.
+- Episode details, as seen on UK channels (a survey of 299 programmes over 12 hours):
+  - `programSubTitle`: "Series 3: Chesney Hawkes", "Series 31", "Chantel", or for news just a date
+    ("10/12/2026", "Evening News: 10/12/2026"). Dates are dropped.
+  - `seasonNo` (a string) and `epsdNo`: LG's own numbers. They don't always match the broadcaster's (Escape to the
+    Country is "Series 26" in its subtitle and season 52 here), and news has running numbers like 182 with no season.
+    The BBC's "45/50." at the start of a description, or Channel 4's "(S4 Ep34/35)" at the end, wins;
+    otherwise both numbers must be set.
+  - `isSubtitle`, `isAD`, `isSignLanguage`: access services. UK descriptions also end with them, e.g. `[AD,S]`, which
+    `epgdb` rows carry too; the guide takes either and drops the marker from the text.
+  - `guidance`: a content warning ("Strong language"), on about 1 in 10 programmes. `parentalRating` is always empty.
+  - `programMainTitle` and `seriesTitle` name the series, not the programme ("BBC News at Six" for a "BBC News"), so the
+    guide doesn't use them.
 
 ### The broadcast database (epgdb)
 

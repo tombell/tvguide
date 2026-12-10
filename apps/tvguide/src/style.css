@@ -98,6 +98,28 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.d-sub {
+  margin-left: 24px;
+  font-size: 30px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.d-access {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 7px;
+  border: 1px solid var(--dim);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 26px;
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+.d-guide {
+  color: var(--ink);
+}
 .d-desc {
   margin: 0;
   font-size: 26px;

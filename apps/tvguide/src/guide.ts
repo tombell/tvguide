@@ -398,6 +398,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       "</span><span>" +
       duration(p.end - p.start) +
       "</span>";
+    const episode = [p.sub, p.ep].filter(Boolean).join(" · ");
     const live = p.start <= t && p.end > t;
     const progress = live
       ? '<span class="d-bar"><i style="width:' +
@@ -415,11 +416,25 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       "</span>" +
       progress +
       (p.genre ? "<span>" + escapeHtml(p.genre) + "</span>" : "") +
+      (p.access
+        ? "<span>" +
+          p.access
+            .split(" ")
+            .map((a) => '<b class="d-access">' + escapeHtml(a) + "</b>")
+            .join("") +
+          "</span>"
+        : "") +
       "</div>" +
       '<h1 class="d-title">' +
       escapeHtml(p.title) +
+      (episode ? '<span class="d-sub">' + escapeHtml(episode) + "</span>" : "") +
       "</h1>" +
-      (p.desc ? '<p class="d-desc">' + escapeHtml(p.desc) + "</p>" : "");
+      (p.desc || p.guide
+        ? '<p class="d-desc">' +
+          (p.guide ? '<span class="d-guide">' + escapeHtml(p.guide) + "</span> " : "") +
+          escapeHtml(p.desc) +
+          "</p>"
+        : "");
   }
 
   function renderStatus() {

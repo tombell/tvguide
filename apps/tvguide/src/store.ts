@@ -1,7 +1,12 @@
 import type { Snapshot } from "@tvguide/tuner";
 
-const KEY = "tvguide-snapshot-v4";
-const OLD_KEYS = ["tvguide-snapshot-v1", "tvguide-snapshot-v2", "tvguide-snapshot-v3"];
+const KEY = "tvguide-snapshot-v5";
+const OLD_KEYS = [
+  "tvguide-snapshot-v1",
+  "tvguide-snapshot-v2",
+  "tvguide-snapshot-v3",
+  "tvguide-snapshot-v4",
+];
 const LAST = "tvguide-last-channel";
 const LOGOS = "tvguide-logos-v1";
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;

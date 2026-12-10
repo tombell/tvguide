@@ -6,6 +6,13 @@ export interface RawProgramme {
   description?: string;
   genre?: string;
   oGenreName?: string;
+  programSubTitle?: string;
+  seasonNo?: string | number;
+  epsdNo?: string | number;
+  isSubtitle?: boolean;
+  isAD?: boolean;
+  isSignLanguage?: boolean;
+  guidance?: string;
 }
 
 export interface ChannelListNames {

@@ -10,7 +10,13 @@ const RETRY_MS = 60 * 1000;
 const BEFORE_S = 2 * 3600;
 const AFTER_S = 72 * 3600;
 const DESCRIPTION_MAX = 600;
-const ZONE_S = 14 * 3600; // iepg takes local times: widen by max UTC offset to cover any time zone
+const ZONE_S = 14 * 3600;
+const ACCESS = ["S", "AD", "SL"];
+const ACCESS_SUFFIX = /\s*\[((?:S|AD|SL|HD)(?:,(?:S|AD|SL|HD))*)\]$/;
+const EPISODE_SUFFIX = /\s*\(S(\d+) Ep(\d+)(?:\/(\d+))?\)$/; // Channel 4: "(S4 Ep34/35)"
+const EPISODE_PREFIX = /^(\d+)\/(\d+)\.\s*/;
+const DATE = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
+const DATE_SUFFIX = /:\s*\d{1,2}\/\d{1,2}\/\d{4}$/; // iepg takes local times: widen by max UTC offset to cover any time zone
 
 export interface Channel {
   id: string;
@@ -28,6 +34,14 @@ export interface Programme {
   title: string;
   desc: string;
   genre: string;
+  /** Episode title or series, e.g. "Series 3: Chesney Hawkes". */
+  sub?: string;
+  /** e.g. "Episode 5 of 6" or "Series 2, episode 79". */
+  ep?: string;
+  /** Access services, space-separated from S (subtitles), AD (audio description) and SL (signed). */
+  access?: string;
+  /** Content warning, e.g. "Strong language". */
+  guide?: string;
 }
 
 type ErrorKind = "platform" | "root" | "empty" | "service";
@@ -121,13 +135,75 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
   if (!start || end <= start || end <= from || start >= to || !p.programName) {
     return null;
   }
-  return {
+  const title = String(p.programName);
+  let desc = String(p.description || "").trim();
+
+  // UK descriptions end with the access services, e.g. "[AD,S]", which the broadcast database rows also carry
+  const has = new Set<string>();
+  const marks = ACCESS_SUFFIX.exec(desc);
+  if (marks) {
+    marks[1].split(",").forEach((m) => has.add(m));
+    desc = desc.slice(0, marks.index).trim();
+  }
+  if (p.isSubtitle === true) {
+    has.add("S");
+  }
+  if (p.isAD === true) {
+    has.add("AD");
+  }
+  if (p.isSignLanguage === true) {
+    has.add("SL");
+  }
+  const access = ACCESS.filter((a) => has.has(a)).join(" ");
+
+  let sub = String(p.programSubTitle || "").trim();
+  sub = DATE.test(sub) ? "" : sub.replace(DATE_SUFFIX, "");
+  if (sub === title) {
+    sub = "";
+  }
+
+  // the broadcaster's "5/6." beats LG's season and episode numbers, which don't always agree with it
+  let ep = "";
+  const n = EPISODE_PREFIX.exec(desc);
+  const c4 = EPISODE_SUFFIX.exec(desc);
+  if (n) {
+    ep = "Episode " + n[1] + " of " + n[2];
+    desc = desc.slice(n[0].length);
+  } else if (c4) {
+    ep = "Series " + c4[1] + ", episode " + c4[2] + (c4[3] ? " of " + c4[3] : "");
+    desc = desc.slice(0, c4.index);
+  } else {
+    const season = Number(p.seasonNo) || 0;
+    const episode = Number(p.epsdNo) || 0;
+    if (season > 0 && episode > 0) {
+      ep = /\bSeries\b/i.test(sub)
+        ? "Episode " + episode
+        : "Series " + season + ", episode " + episode;
+    }
+  }
+
+  const out: Programme = {
     start,
     end,
-    title: String(p.programName),
-    desc: String(p.description || "").slice(0, DESCRIPTION_MAX),
+    title,
+    desc: desc.slice(0, DESCRIPTION_MAX),
     genre: String(p.genre || p.oGenreName || ""),
   };
+  // only set when present, to keep the snapshot small
+  if (sub) {
+    out.sub = sub;
+  }
+  if (ep) {
+    out.ep = ep;
+  }
+  if (access) {
+    out.access = access;
+  }
+  const guide = String(p.guidance || "").trim();
+  if (guide) {
+    out.guide = guide;
+  }
+  return out;
 }
 
 export function formatTime(s: number): string {

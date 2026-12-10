@@ -3,8 +3,16 @@ import { test } from "node:test";
 
 import { parseLastChannel, RootUnavailableError } from "../src/bridge.ts";
 import type { Luna, LunaPayload, LunaReply } from "../src/bridge.ts";
+import type { RawProgramme } from "../src/luna.ts";
 import type { Channel } from "../src/tuner.ts";
-import { createTuner, findWatched, FRESH_MS, merge, parseTime } from "../src/tuner.ts";
+import {
+  createTuner,
+  findWatched,
+  FRESH_MS,
+  merge,
+  parseProgramme,
+  parseTime,
+} from "../src/tuner.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
 const tv = (h: number, m: number) => `2026,12,09,${h},${m},00`;
@@ -441,4 +449,57 @@ void test("Live TV's last channel file finds the channel being watched", () => {
   );
   assert.equal(parseLastChannel(""), null);
   assert.equal(parseLastChannel('{"lastMajorNum":0,"lastMinorNum":0,"lastPhysicalNum":0}'), null);
+});
+
+void test("episode details come from the broadcaster's text first, then LG's numbers", () => {
+  const at = (extra: RawProgramme) =>
+    parseProgramme(
+      Object.assign({ programName: "Show", startTime: tv(20, 0), endTime: tv(21, 0) }, extra),
+      0,
+      Infinity,
+    );
+  // BBC: the series is in the subtitle, the episode starts the description, the access services end it
+  assert.deepEqual(
+    at({
+      programSubTitle: "Series 26: Worcestershire",
+      seasonNo: "52",
+      epsdNo: 45,
+      description: "45/50. Ginny Buckley is in rural Worcestershire. [AD,S]",
+      isSubtitle: true,
+    }),
+    {
+      start: parseTime(tv(20, 0)),
+      end: parseTime(tv(21, 0)),
+      title: "Show",
+      desc: "Ginny Buckley is in rural Worcestershire.",
+      genre: "",
+      sub: "Series 26: Worcestershire",
+      ep: "Episode 45 of 50",
+      access: "S AD",
+    },
+  );
+  const c4 = at({
+    seasonNo: "4",
+    epsdNo: 34,
+    description: "In Normandy, Tracey and Budo. (S4 Ep34/35)",
+  });
+  assert.equal(c4 && c4.ep, "Series 4, episode 34 of 35");
+  assert.equal(c4 && c4.desc, "In Normandy, Tracey and Budo.");
+  // ITV: only LG's numbers
+  const itv = at({ programSubTitle: "Chantel", seasonNo: "2", epsdNo: 79, isSignLanguage: true });
+  assert.equal(itv && itv.ep, "Series 2, episode 79");
+  assert.equal(itv && itv.access, "SL");
+  const series = at({ programSubTitle: "Series 31", seasonNo: "31", epsdNo: 13 });
+  assert.equal(series && series.ep, "Episode 13", "the subtitle already names the series");
+  // news: a date isn't a subtitle, and a running number with no season isn't an episode
+  const news = at({
+    programSubTitle: "Evening News: 10/12/2026",
+    epsdNo: 254,
+    description: "The latest news.",
+  });
+  assert.equal(news && news.sub, "Evening News");
+  assert.equal(news && news.ep, undefined);
+  const dated = at({ programSubTitle: "10/12/2026", guidance: "Strong language" });
+  assert.equal(dated && dated.sub, undefined);
+  assert.equal(dated && dated.guide, "Strong language");
 });

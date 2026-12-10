@@ -6,12 +6,12 @@ Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model),
 
 Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `appinfo.json` asks for `1920x1080`.
 
-| Area                                                                                        | Top  | Height |
-| ------------------------------------------------------------------------------------------- | ---- | ------ |
-| Details panel: channel, day and time, status, progress, genre, title, description (3 lines) | 36   | 200    |
-| Time ruler (half hours) and the day being shown                                             | 252  | 44     |
-| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours      | 300  | 720    |
-| Footer: key legend, status (updating / data unavailable)                                    | 1030 | 36     |
+| Area                                                                                                                      | Top  | Height |
+| ------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
+| Details panel: channel, day and time, status, progress, genre, access services, title with episode, description (3 lines) | 36   | 200    |
+| Time ruler (half hours) and the day being shown                                                                           | 252  | 44     |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                    | 300  | 720    |
+| Footer: key legend, status (updating / data unavailable)                                                                  | 1030 | 36     |
 
 The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
 rows and programmes instead of boxes, and one signal colour (red-orange) for what's on air.
