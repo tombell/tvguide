@@ -6,6 +6,7 @@ export {
   GROUPS,
   inGroup,
   preferHd,
+  tvOnly,
   type FavouriteGroup,
   type Channel,
   type Programme,

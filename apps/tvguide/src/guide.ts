@@ -5,6 +5,7 @@ import {
   preferHd,
   readLogos,
   readWatchedChannel,
+  tvOnly,
 } from "@tvguide/tuner";
 import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
@@ -224,20 +225,27 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   const snapKey = () => tuner.snapshot().channelsAt + ":" + tuner.snapshot().pfAt;
   let savedKey = snapKey();
 
-  // HD where a channel has both, unless the viewer asked for every channel (the blue key)
+  // TV channels, in HD where a channel has both, unless the viewer asked for everything (the blue key)
   let showAll = showAllChannels();
   // one of LG's favourite lists (the green key), or "" for every channel
   let group = favouriteGroup();
   let baseFor: Array<Channel> | null = null;
   let baseAll = showAll;
   let base: Array<Channel> = [];
-  const baseRows = (): Array<Channel> => {
+  let paired: Array<Channel> = [];
+  const pairedRows = (): Array<Channel> => {
     const all = tuner.channels();
     if (baseFor !== all || baseAll !== showAll) {
       baseFor = all;
       baseAll = showAll;
-      base = showAll ? all : preferHd(all);
+      paired = showAll ? all : preferHd(all);
+      base = showAll ? paired : tvOnly(paired);
     }
+    return paired;
+  };
+  // a favourite list keeps any radio station the viewer put in it
+  const baseRows = (): Array<Channel> => {
+    pairedRows();
     return base;
   };
   let rowsFrom: Array<Channel> | null = null;
@@ -251,7 +259,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (rowsFrom !== b || rowsGroup !== group) {
       rowsFrom = b;
       rowsGroup = group;
-      rows = inGroup(b, group);
+      rows = inGroup(pairedRows(), group);
       // the group was emptied in LG's channel list
       if (!rows.length && b.length) {
         setGroup("");
@@ -269,7 +277,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     return found ? found.name : "Favourites " + (GROUPS.indexOf(g) + 1);
   };
   // favourite groups with channels in them, in LG's order
-  const groupsInUse = () => GROUPS.filter((g) => inGroup(baseRows(), g).length > 0);
+  const groupsInUse = () => GROUPS.filter((g) => inGroup(pairedRows(), g).length > 0);
   const nextGroup = () => {
     const used = groupsInUse();
     return used[used.indexOf(group) + 1] || "";
@@ -298,21 +306,29 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   const remindLabel = root.querySelector("#remind-label");
   const labelAll = () => {
     if (allLabel) {
-      allLabel.textContent = showAll ? "HD only" : "Show SD";
+      allLabel.textContent = showAll ? "Show less" : "Show all";
     }
   };
   labelAll();
+  function setShowAll(on: boolean) {
+    showAll = on;
+    setShowAllChannels(on);
+    labelAll();
+  }
   function toggleAll() {
     const c = channels()[row];
     const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
-    showAll = !showAll;
-    setShowAllChannels(showAll);
-    labelAll();
+    setShowAll(!showAll);
     const i = channels().findIndex(
       (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
     );
     jumpTo(Math.max(0, i));
-    toast(showAll ? "Showing SD channels too" : "Showing HD where a channel has both", 2500);
+    toast(
+      showAll
+        ? "Showing radio and SD channels too"
+        : "Showing TV channels, in HD where there’s a choice",
+      2500,
+    );
   }
   const reminded = (p: Programme | null) => !!p && !!p.remind && !!tuner.reminders()[p.remind.id];
   const cellsOf = (c: Channel, t: number) => {
@@ -754,10 +770,16 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const is = (c: Channel) => c.n === want || String(c.major) === want;
     const find = () => channels().findIndex((c) => is(c) || (!!c.sd && is(c.sd)));
     let i = find();
-    // a channel outside the favourites shows every channel to reach it
-    if (i < 0 && group && baseRows().some((c) => is(c) || (!!c.sd && is(c.sd)))) {
-      setGroup("");
-      i = find();
+    // a channel outside the favourites, or a hidden radio station, shows more channels to reach it
+    if (i < 0 && tuner.channels().some(is)) {
+      if (group) {
+        setGroup("");
+        i = find();
+      }
+      if (i < 0 && !showAll) {
+        setShowAll(true);
+        i = find();
+      }
     }
     if (i < 0) {
       return toast("No channel " + want);

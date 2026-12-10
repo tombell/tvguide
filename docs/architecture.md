@@ -59,7 +59,7 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 
 ## Footprint
 
-- Storage: five localStorage keys in the app's own origin (`tvguide-snapshot-v7`, `tvguide-last-channel`,
+- Storage: five localStorage keys in the app's own origin (`tvguide-snapshot-v8`, `tvguide-last-channel`,
   `tvguide-logos-v1`, `tvguide-all-channels`, `tvguide-favourites`), removed with the app.
 - Timers: one 30-second interval while the app is visible (moves the now line, refreshes stale data), stopped when
   hidden. A debounce for schedule loading and short toast and digit-entry timers.

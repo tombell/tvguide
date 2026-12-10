@@ -14,6 +14,7 @@ import {
   parseProgramme,
   parseTime,
   preferHd,
+  tvOnly,
 } from "../src/tuner.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
@@ -684,4 +685,29 @@ void test("favourite lists come with their names and the channels' order, and an
   assert.deepEqual(channelNames(inGroup(t.channels(), "B")), ["Channel 4"]);
   assert.deepEqual(inGroup(t.channels(), "C"), []);
   assert.deepEqual(t.snapshot().groups, t.groups());
+});
+
+void test("radio stations and data services are told apart from TV channels", async () => {
+  const { luna } = fake({
+    "/getChannelList": () => ({
+      returnValue: true,
+      names: {
+        signalChannelId: 0,
+        channelName: 1,
+        majorNumber: 2,
+        channelId: 3,
+        Radio: 4,
+        Data: 5,
+      },
+      values: [
+        ["s1", "BBC ONE", 1, "c1", false, false],
+        ["s704", "BBC Radio 4", 704, "c704", true, false],
+        ["s9", "Teletext", 9, "c9", false, true],
+        ["s250", "BBC Red Button", 250, "c250", false, false],
+      ],
+    }),
+  });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  assert.deepEqual(channelNames(tvOnly(t.channels())), ["BBC ONE", "BBC Red Button"]);
 });

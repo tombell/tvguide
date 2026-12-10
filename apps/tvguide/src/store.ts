@@ -1,8 +1,9 @@
 import type { Snapshot } from "@tvguide/tuner";
 
-// v7: channels carry their favourite groups
-const KEY = "tvguide-snapshot-v7";
+// v8: channels say whether they're radio
+const KEY = "tvguide-snapshot-v8";
 const OLD_KEYS = [
+  "tvguide-snapshot-v7",
   "tvguide-snapshot-v6",
   "tvguide-snapshot-v5",
   "tvguide-snapshot-v1",
@@ -98,7 +99,7 @@ export function saveSavedLogos(logos: SavedLogos, paths: Array<string>): void {
   set(LOGOS, JSON.stringify(keep));
 }
 
-/** Whether to list SD channels that have an HD version too. */
+/** Whether to list radio, and SD channels that have an HD version, too. */
 export const showAllChannels = () => get(ALL_CHANNELS) === "1";
 export const setShowAllChannels = (on: boolean) => set(ALL_CHANNELS, on ? "1" : "0");
 

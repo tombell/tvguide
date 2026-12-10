@@ -40,6 +40,8 @@ export interface ChannelListNames {
   imgUrl?: number;
   chanCode?: number;
   serviceType?: number;
+  Radio?: number;
+  Data?: number;
   favoriteGroup?: number;
   favoriteIdxA?: number;
   favoriteIdxB?: number;

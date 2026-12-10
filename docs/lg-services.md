@@ -36,6 +36,8 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
     "imgUrl",
     "chanCode",
     "serviceType",
+    "Radio",
+    "Data",
     "favoriteGroup",
     "favoriteIdxA",
     "…",
@@ -61,6 +63,10 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
   `chanCode` is LG's code for the channel: readable for the BBC (`bbc_one_north_west_1`, `bbc_one_north_west_hd_1`),
   a hash for most others. HD and SD twins pair by name ("ITV1 HD", "ITV1") or by that code with `_hd` removed, since
   "BBC ONE NWstHD" and "BBC ONE N West" don't match by name.
+- `Radio` and `Data` are true for radio stations and data services. On the test TV, 27 channels are radio (BBC and
+  commercial stations at 700–732 and 800–802, `serviceType` 2) and none are data. BBC Red Button (250) and BBC RB 1
+  (601) are ordinary TV services. The 38 channels with `serviceType` 12 (Freeview 100, POP, Al Jazeera, NHK World and
+  others) are channels streamed over the internet with real listings, not data services, despite that DVB code.
 - `favoriteGroup` lists the favourite groups a channel is in (`["A"]`; LG has eight, `A` to `H`), and
   `favoriteIdxA` to `favoriteIdxH` give its place in each (from 0; 250 when it isn't in that group).
   `iepg/getFavoriteGroupList` (private to iepg, so through the root bridge) names them: `channelGroupName` `A` to

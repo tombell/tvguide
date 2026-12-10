@@ -41,6 +41,8 @@ export interface Channel {
   code?: string;
   /** An HD service (DVB service type 25). */
   hd?: boolean;
+  /** A radio station or data service, which the guide hides unless asked to show everything. */
+  radio?: boolean;
   /** Set by preferHd: the SD channel this HD one stands in for, whose number it shows. */
   sd?: Channel;
   /** The favourite groups ("A" to "H") the channel is in, each with its place in the group. */
@@ -155,6 +157,9 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
       code: String(col(row, c.chanCode) || ""),
       hd: num(col(row, c.serviceType)) === HD_SERVICE,
     };
+    if (col(row, c.Radio) === true || col(row, c.Data) === true) {
+      ch.radio = true;
+    }
     const groups = col(row, c.favoriteGroup);
     if (Array.isArray(groups)) {
       const fav: Favourites = {};
@@ -185,6 +190,11 @@ export function parseGroups(r: LunaReply | null | undefined): Array<FavouriteGro
     }
   }
   return out;
+}
+
+/** TV channels only: no radio stations or data services. */
+export function tvOnly(channels: Array<Channel>): Array<Channel> {
+  return channels.filter((c) => !c.radio);
 }
 
 /** The channels in a favourite group, in the group's order; an HD row counts if its SD twin is in the group. */
@@ -572,6 +582,8 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       "imgUrl",
       "chanCode",
       "serviceType",
+      "Radio",
+      "Data",
       "favoriteGroup",
       ...GROUP_PLACE,
     ];

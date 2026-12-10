@@ -62,8 +62,11 @@ roughly the same time across channels.
   channels in LG's order, under its name beside the day; an HD row counts when its SD twin is in the list. The
   footer names where Green goes next. The choice is remembered (`tvguide-favourites`); a list emptied in LG's
   channel list falls back to every channel. Typing the number of a channel outside the list shows every channel.
-- **Blue** switches between one row per channel (the default) and every channel. By default an HD channel takes its
-  SD twin's place and shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row. The choice is remembered (`tvguide-all-channels`).
+- **Blue** switches between TV channels with one row each (the default, "Show all") and every channel ("Show
+  less"). By default radio stations and data services are hidden, and an HD channel takes its SD twin's place and
+  shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row.
+  Typing a hidden radio station's number shows every channel and jumps to it. A favourite list keeps any radio
+  station in it. The choice is remembered (`tvguide-all-channels`).
 
 ## Keys
 
@@ -76,7 +79,7 @@ roughly the same time across channels.
 | Red       | 403                  | Back to now                                        |
 | Green     | 404                  | Next favourite list, then every channel            |
 | Yellow    | 405                  | Set or cancel a reminder                           |
-| Blue      | 406                  | Show SD channels too / HD only                     |
+| Blue      | 406                  | Show all (radio, SD twins) / show less             |
 | Back      | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.
