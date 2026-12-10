@@ -155,6 +155,12 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
     },
     { signalChannelId: "s1", programName: "Tomorrow", startTime: tv(23, 0), endTime: tv(23, 30) },
   ];
+  const nextWeek = {
+    signalChannelId: "s1",
+    programName: "Next week",
+    startTime: "2026,12,15,20,00,00",
+    endTime: "2026,12,15,21,00,00",
+  };
   let onlineDown = false;
   const { luna, calls } = fake({
     "/getChannelList": channelList,
@@ -163,7 +169,13 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
       onlineDown
         ? { returnValue: false, errorText: "no network" }
         : { returnValue: true, programList: online },
-    "/find": () => ({ returnValue: true, results: broadcast }),
+    "/find": (p) => ({
+      returnValue: true,
+      // the broadcast schedule reaches a week ahead
+      results: String(p.query?.from).includes("programSCH")
+        ? broadcast.concat(nextWeek)
+        : broadcast,
+    }),
   });
   const t = createTuner({ luna, now: () => T0 });
   await t.ensureChannels();
@@ -181,10 +193,12 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
   onlineDown = true;
   await t.ensureSchedule("s1");
   assert.equal(t.scheduleState("s1"), "loaded");
+  assert.ok(t.programmes("s1").some((p) => p.title === "Next week"));
+  // LG's online listings reach under a day, so they're only asked for two
   const ask = calls.find((c) => c.uri.endsWith("/getEventList"))?.payload;
   assert.deepEqual(ask?.channelId, ["c1"]);
   assert.ok(parseTime(ask?.localStartTime) <= T0 / 1000 - 2 * 3600 - 14 * 3600);
-  assert.ok(parseTime(ask?.localEndTime) >= T0 / 1000 + 72 * 3600 + 14 * 3600);
+  assert.ok(parseTime(ask?.localEndTime) >= T0 / 1000 + 48 * 3600 + 14 * 3600);
 });
 
 void test("a programme both sources list a minute or two apart shows once, as LG’s service has it", () => {

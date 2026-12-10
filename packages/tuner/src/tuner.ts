@@ -8,7 +8,10 @@ const MAX_PAGES = 12;
 export const FRESH_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
 const BEFORE_S = 2 * 3600;
-const AFTER_S = 72 * 3600;
+// The broadcast schedule covers about 7 days once the TV has collected it, which took under 3 hours after a restart.
+const AFTER_S = 7 * 24 * 3600;
+// LG's online listings reach under a day ahead, and asking it for a week took 0.6 s a channel instead of 0.26 s.
+const ONLINE_AFTER_S = 48 * 3600;
 const DESCRIPTION_MAX = 600;
 const ZONE_S = 14 * 3600;
 const ACCESS = ["S", "AD", "SL"];
@@ -549,7 +552,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
               sort: 0,
               channelId: [ch.cid],
               localStartTime: formatTime(w.from - ZONE_S),
-              localEndTime: formatTime(w.to + ZONE_S),
+              localEndTime: formatTime(Math.min(w.to, w.from + BEFORE_S + ONLINE_AFTER_S) + ZONE_S),
             })
           : null,
         rows({

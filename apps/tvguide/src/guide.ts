@@ -14,6 +14,7 @@ import {
   showAllChannels,
 } from "./store.ts";
 import {
+  AHEAD,
   atNow,
   indexAt,
   moveHorizontal,
@@ -247,7 +248,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   }
   const cellsOf = (c: Channel, t: number) => {
     const from = windowBounds(t).min;
-    return rowCells(tuner.programmes(c.id), from, from + 72 * 3600);
+    return rowCells(tuner.programmes(c.id), from, from + AHEAD);
   };
   const focused = (t: number): { c: Channel; cell: Cell } | null => {
     const c = channels()[row];

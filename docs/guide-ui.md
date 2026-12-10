@@ -45,7 +45,7 @@ roughly the same time across channels.
   always has something to focus and OK always has a channel to tune. Cells never overlap: a programme that starts
   before the previous one ends (an overrun) starts where it ends.
 - The visible window is 2 hours, starting on a half hour. It can't start before the current half hour or run past
-  the 72 hours of guide data.
+  the 7 days of guide data.
 - **Left/Right** scroll the window by an hour while the focused cell runs past that edge of the window, keeping
   focus on it. A long programme, or a channel off air overnight, therefore never makes the window jump past hours
   other channels show. Otherwise they go to the previous or next cell. If less than 10 minutes of that cell would

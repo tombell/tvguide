@@ -69,7 +69,16 @@ as an error. When both have a programme at the same start, LG's guide service wi
 
 What LG's own guide reads. It combines LG's online listings (`itemId` like `com.lge.crawler.xml.ibs.EpgCrawlerGB|…`)
 with broadcast data, so it's complete straight after the TV starts, when `epgdb` is still empty. Its online data
-reaches only about 12 hours ahead.
+(`epgDataType` 3) reaches only 16 to 20 hours ahead; beyond that its rows are the broadcast schedule (`epgDataType` 1),
+the same rows `epgdb` holds.
+
+How far ahead there's data, measured on a UK TV 2.5 hours after it started: the broadcast schedule reached 7 to 8 days
+for BBC ONE, ITV1, Channel 4 and E4 (145 to 225 programmes a channel). Straight after a restart it's empty and fills
+from the aerial, so for that first while only the online listings' day is complete.
+
+LG's guide has a Freeview Play mode for later days, `"bFVPChannelId": true, "fepgType": "Forward"` added to
+`getEventList`, used only when a channel on screen has `isFreeviewPlay`. No channel on this TV does, and the mode
+returned the same broadcast rows, so the guide doesn't use it.
 
 ```json
 {"dataType": 0, "channelId": ["<channelId>", "…"]}
@@ -78,8 +87,9 @@ reaches only about 12 hours ahead.
 ```
 
 - `getCurrentNextEventList` takes every channel at once: about 1 second and 550 KB for 185 channels on a UK TV.
-- `getEventList` is asked per channel. Its range is in the TV's local time; the guide widens it by 14 hours either
-  side, so any time zone is covered, and filters by UTC afterwards.
+- `getEventList` is asked per channel, for the 2 days its online listings can cover: asking for 8 days took 0.61 s
+  and 563 KB a channel, against 0.26 s and 231 KB for 3. Its range is in the TV's local time; the guide widens it by
+  14 hours either side, so any time zone is covered, and filters by UTC afterwards.
 - Both answer only LG's own apps or `com.webos.service.iepg`; a plain app call gets "Denied method call".
 - Items are in `programList`, with the same fields as `epgdb` rows (`signalChannelId`, `programName`, `startTime`,
   `endTime`, `description`), plus `oGenreName` for the genre.
@@ -116,7 +126,7 @@ reaches only about 12 hours ahead.
   characters), `genre` (or `oGenreName` from iepg).
 - Times look like `"2026,12,09,20,30,00"` and are read as **UTC**, as CleanYourTV does. Display converts to the TV's
   local time. This needs checking on a UK TV during British Summer Time.
-- Programmes outside "ended more than 2 hours ago" to "72 hours ahead", or without a title or times, are dropped.
+- Programmes outside "ended more than 2 hours ago" to "7 days ahead", or without a title or times, are dropped.
 
 ## Tuning
 

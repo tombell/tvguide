@@ -3,7 +3,7 @@ import type { Programme } from "@tvguide/tuner";
 export const HALF_HOUR = 1800;
 export const SPAN = 2 * 3600;
 export const STEP = 3600;
-export const AHEAD = 72 * 3600;
+export const AHEAD = 7 * 24 * 3600;
 const MIN_VISIBLE = 10 * 60;
 
 export interface Cell {

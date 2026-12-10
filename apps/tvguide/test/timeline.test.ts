@@ -76,7 +76,7 @@ void test("the window never goes before the current half hour or past the guide 
   const cells = rowCells([p(WS - H, WS + H)], WS, WS + 72 * H);
   const v = moveHorizontal(cells, { ws: WS, anchor: NOW }, -1, NOW);
   assert.equal(v.ws, WS);
-  const far = shift({ ws: WS, anchor: NOW }, 100 * H, NOW);
+  const far = shift({ ws: WS, anchor: NOW }, 30 * 24 * H, NOW);
   assert.equal(far.ws, windowBounds(NOW).max);
   assert.ok(far.anchor >= far.ws && far.anchor < far.ws + SPAN);
 });
