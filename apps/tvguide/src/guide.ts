@@ -75,6 +75,20 @@ function errorText(e: TunerError): [string, string] {
   ];
 }
 
+declare global {
+  interface Window {
+    webOSSystem?: { activate?: () => void };
+    PalmSystem?: { activate?: () => void };
+  }
+}
+
+function bringToFront() {
+  const system = window.webOSSystem || window.PalmSystem;
+  if (system && system.activate) {
+    system.activate();
+  }
+}
+
 function requireElement(root: HTMLElement, id: string): HTMLElement {
   const el = root.querySelector<HTMLElement>("#" + id);
   if (!el) {
@@ -492,12 +506,13 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   }
 
   let closing = false;
+  let closeTimer = 0;
   function closeWhenHidden() {
     closing = true;
     if (document.hidden) {
       return window.close();
     }
-    window.setTimeout(() => window.close(), CLOSE_FALLBACK_MS);
+    closeTimer = window.setTimeout(() => window.close(), CLOSE_FALLBACK_MS);
   }
 
   /** OK, from the key or (with the Magic Remote pointer showing, which turns OK into a click) a click anywhere. */
@@ -611,7 +626,13 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       onTick();
     }
   });
+  // With handlesRelaunch, webOS leaves bringing the window forward to the app.
   document.addEventListener("webOSRelaunch", () => {
+    // reopened just after tuning: stay open
+    closing = false;
+    clearTimeout(closeTimer);
+    cancelDigits();
+    bringToFront();
     view = atNow(nowS());
     onTick();
   });

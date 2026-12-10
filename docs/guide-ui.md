@@ -85,4 +85,5 @@ HTML string (a few dozen elements), so there's no per-element state to keep in s
   says the same at more length.
 - **`visibilitychange`:** when hidden, stop the interval and schedule loading. Catch up when shown again.
 - **`webOSRelaunch`** (opened again while running, from Hearth or the Guide button; needs `handlesRelaunch` in
-  `appinfo.json`): back to now.
+  `appinfo.json`): bring the window forward with `activate()` (webOS leaves that to the app), stay open if a tune
+  was about to close the guide, and go back to now.
