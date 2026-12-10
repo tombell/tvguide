@@ -76,7 +76,7 @@ roughly the same time across channels.
 | Red       | 403                  | Back to now                                        |
 | Green     | 404                  | Next favourite list, then every channel            |
 | Yellow    | 405                  | Set or cancel a reminder                           |
-| Blue      | 406                  | HD only / all channels                             |
+| Blue      | 406                  | Show SD channels too / HD only                     |
 | Back      | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.

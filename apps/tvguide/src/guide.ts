@@ -298,7 +298,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   const remindLabel = root.querySelector("#remind-label");
   const labelAll = () => {
     if (allLabel) {
-      allLabel.textContent = showAll ? "HD only" : "All channels";
+      allLabel.textContent = showAll ? "HD only" : "Show SD";
     }
   };
   labelAll();
@@ -312,7 +312,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
     );
     jumpTo(Math.max(0, i));
-    toast(showAll ? "Showing all channels" : "Showing HD where a channel has both", 2500);
+    toast(showAll ? "Showing SD channels too" : "Showing HD where a channel has both", 2500);
   }
   const reminded = (p: Programme | null) => !!p && !!p.remind && !!tuner.reminders()[p.remind.id];
   const cellsOf = (c: Channel, t: number) => {
