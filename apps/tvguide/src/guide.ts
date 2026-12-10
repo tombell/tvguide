@@ -9,10 +9,12 @@ import {
 } from "@tvguide/tuner";
 import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
-import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
+import { clock, day, duration, escapeHtml, fitWords, status, timeRange } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import { createPreview } from "./preview.ts";
+import { layout, loadSettings, saveSettings } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 import {
   favouriteGroup,
   lastChannel,
@@ -21,26 +23,20 @@ import {
   saveSnapshot,
   setFavouriteGroup,
   setLastChannel,
-  setShowAllChannels,
-  showAllChannels,
 } from "./store.ts";
 import {
   AHEAD,
   atNow,
+  fitWindow,
   indexAt,
   moveHorizontal,
   rowCells,
-  SPAN,
   HALF_HOUR,
   windowBounds,
 } from "./timeline.ts";
 import type { Cell, View } from "./timeline.ts";
 
-const ROWS = 9;
-const ROW_H = 80;
 const CH_W = 320;
-const TL_W = 1496;
-const PPS = TL_W / SPAN;
 const TICK_MS = 30 * 1000;
 const DIGIT_MS = 1500;
 const SCHEDULE_DELAY_MS = 250;
@@ -49,7 +45,8 @@ const CLOSE_FALLBACK_MS = 3000;
 const LOGO_SAVE_DELAY_MS = 2000;
 const ART_DELAY_MS = 400;
 const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger failed to shrink
-const NOW_TAG_W = 96;
+const NOW_TAG_W = { "24": 96, "12": 120 };
+const PREVIEW_FOLLOW_MS = { on: 1000, slow: 3000, off: 0 };
 const BELL_W = 24; // the reminder bell before a cell's title, with its gap
 const BELL =
   '<svg class="bell" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a1 1 0 0 1 1 1v.6a4.5 4.5 0 0 1 3.5 4.4v3l1.2 1.7a.5.5 0 0 1-.4.8H2.7a.5.5 0 0 1-.4-.8l1.2-1.7v-3A4.5 4.5 0 0 1 7 3.1v-.6a1 1 0 0 1 1-1zM6.3 14h3.4a1.7 1.7 0 0 1-3.4 0z"/></svg>';
@@ -116,19 +113,23 @@ function bringToFront() {
 }
 
 const CELL_INSET = 33; // a cell's left border and padding on both sides
-const TITLE_FONT_PX = 26;
+const TITLE_FONT_PX = { normal: 26, large: 30 }; // .cell .title in style.css
+const TIME_FONT_PX = { normal: 19, large: 22 }; // .cell .time
 let titleCanvas: CanvasRenderingContext2D | null = null;
+let titlePx = 0;
 let fitted = new Map<string, string>();
 
-function fitTitle(text: string, max: number): string {
-  const key = max + "|" + text;
+function fitTitle(text: string, max: number, px: number): string {
+  const key = px + "|" + max + "|" + text;
   let out = fitted.get(key);
   if (out === undefined) {
     if (!titleCanvas) {
       titleCanvas = document.createElement("canvas").getContext("2d");
-      if (titleCanvas) {
-        titleCanvas.font = TITLE_FONT_PX + "px " + getComputedStyle(document.body).fontFamily;
-      }
+      titlePx = 0;
+    }
+    if (titleCanvas && titlePx !== px) {
+      titlePx = px;
+      titleCanvas.font = px + "px " + getComputedStyle(document.body).fontFamily;
     }
     const ctx = titleCanvas;
     out = ctx ? fitWords(text, max, (s) => ctx.measureText(s).width) : text;
@@ -229,8 +230,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   const snapKey = () => tuner.snapshot().channelsAt + ":" + tuner.snapshot().pfAt;
   let savedKey = snapKey();
 
-  // TV channels, in HD where a channel has both, unless the viewer asked for everything (the blue key)
-  let showAll = showAllChannels();
+  let settings = loadSettings();
+  let lay = layout(settings);
+  // TV channels, in HD where a channel has both, unless the viewer asked for everything
+  let showAll = settings.allChannels;
   // one of LG's favourite lists (the green key), or "" for every channel
   let group = favouriteGroup();
   let baseFor: Array<Channel> | null = null;
@@ -314,19 +317,49 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
   };
   labelAll();
-  function setShowAll(on: boolean) {
-    showAll = on;
-    setShowAllChannels(on);
-    labelAll();
+
+  function applyLook() {
+    root.style.setProperty("--row-h", lay.rowH + "px");
+    root.setAttribute("data-rows", String(settings.rows));
+    root.setAttribute("data-text", settings.text);
+    preview.setFollowDelay(PREVIEW_FOLLOW_MS[settings.preview] || PREVIEW_FOLLOW_MS.on);
   }
+  applyLook();
+  // Draws the guide with new settings, keeping focus on the same channel and time.
+  function applySettings(next: Settings) {
+    const was = settings;
+    settings = next;
+    saveSettings(next);
+    lay = layout(next);
+    applyLook();
+    if (next.preview === "off" && was.preview !== "off") {
+      void preview.restore().then(() => preview.stop());
+    } else if (
+      next.preview !== "off" &&
+      was.preview === "off" &&
+      mode === "guide" &&
+      !document.hidden
+    ) {
+      preview.start();
+    }
+    view = fitWindow(view, nowS(), lay.span);
+    if (next.allChannels !== showAll) {
+      const c = channels()[row];
+      const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
+      showAll = next.allChannels;
+      labelAll();
+      const i = channels().findIndex(
+        (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
+      );
+      jumpTo(Math.max(0, i));
+    } else {
+      focusRow(row);
+    }
+  }
+  const setShowAll = (on: boolean) =>
+    applySettings(Object.assign({}, settings, { allChannels: on }));
   function toggleAll() {
-    const c = channels()[row];
-    const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
     setShowAll(!showAll);
-    const i = channels().findIndex(
-      (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
-    );
-    jumpTo(Math.max(0, i));
     toast(
       showAll
         ? "Showing radio and SD channels too"
@@ -362,9 +395,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     catchUp(t);
     const list = channels();
     const ws = view.ws;
-    const we = ws + SPAN;
+    const we = ws + lay.span;
+    const h12 = settings.clock === "12";
+    const titlePx = TITLE_FONT_PX[settings.text];
+    const timeCharW = 0.6 * TIME_FONT_PX[settings.text]; // IBM Plex Mono is 0.6 em wide
     let html = "";
-    for (let r = top; r < Math.min(list.length, top + ROWS); r++) {
+    for (let r = top; r < Math.min(list.length, top + lay.rows); r++) {
       const c = list[r];
       const cells = cellsOf(c, t);
       const fi = r === row ? indexAt(cells, view.anchor) : -1;
@@ -372,9 +408,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         '<div class="row' +
         (r === row ? " current" : "") +
         '" style="top:' +
-        (r - top) * ROW_H +
+        (r - top) * lay.rowH +
         'px">';
-      const logo = c.logo ? logos[c.logo] : false;
+      const logo = c.logo && settings.channelColumn === "logo" ? logos[c.logo] : false;
       const label = logo
         ? '<img class="logo" src="' + logo + '" alt="">'
         : logo === undefined
@@ -388,8 +424,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         if (x.end <= ws || x.start >= we) {
           continue;
         }
-        const left = Math.round((Math.max(x.start, ws) - ws) * PPS);
-        const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * PPS);
+        const left = Math.round((Math.max(x.start, ws) - ws) * lay.pps);
+        const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * lay.pps);
         if (width < 2) {
           continue;
         }
@@ -406,16 +442,18 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
             fitTitle(
               x.p ? x.p.title : GAP_LABEL[tuner.scheduleState(c.id)],
               width - CELL_INSET - (bell ? BELL_W : 0),
+              titlePx,
             ),
           );
+        const range = x.p ? timeRange(x.start, x.end, h12) : "";
         const time =
-          x.p && width > 160
-            ? '<span class="time">' + clock(x.start) + "–" + clock(x.end) + "</span>"
+          range && width > CELL_INSET + range.length * timeCharW
+            ? '<span class="time">' + range + "</span>"
             : "";
         const elapsed =
           x.p && x.start <= t && x.end > t
             ? '<i class="elapsed" style="width:' +
-              Math.round((t - Math.max(x.start, ws)) * PPS) +
+              Math.round((t - Math.max(x.start, ws)) * lay.pps) +
               'px"></i>'
             : "";
         html +=
@@ -437,14 +475,14 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (t >= ws && t < we) {
       html +=
         '<div class="now" style="left:' +
-        (CH_W + 8 + Math.round((t - ws) * PPS)) +
+        (CH_W + 8 + Math.round((t - ws) * lay.pps)) +
         "px;height:" +
-        Math.min(ROWS, list.length) * ROW_H +
+        Math.min(lay.rows, list.length) * lay.rowH +
         'px"></div>';
     }
     els.grid.innerHTML = html;
 
-    const x = (s: number) => CH_W + 8 + Math.round((s - ws) * PPS);
+    const x = (s: number) => CH_W + 8 + Math.round((s - ws) * lay.pps);
     const showNow = t >= ws && t < we;
     let ruler =
       '<span class="day">' +
@@ -452,13 +490,14 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       (group ? '<span class="list">' + escapeHtml(groupName(group)) + "</span>" : "") +
       "</span>";
     for (let s = ws; s < we; s += HALF_HOUR) {
-      if (showNow && x(s) > x(t) - NOW_TAG_W && x(s) < x(t) + NOW_TAG_W) {
+      const tagW = NOW_TAG_W[settings.clock];
+      if (showNow && x(s) > x(t) - tagW && x(s) < x(t) + tagW) {
         continue;
       }
-      ruler += '<span class="mark" style="left:' + x(s) + 'px">' + clock(s) + "</span>";
+      ruler += '<span class="mark" style="left:' + x(s) + 'px">' + clock(s, h12) + "</span>";
     }
     if (showNow) {
-      ruler += '<span class="now-tag" style="left:' + x(t) + 'px">' + clock(t) + "</span>";
+      ruler += '<span class="now-tag" style="left:' + x(t) + 'px">' + clock(t, h12) + "</span>";
     }
     els.ruler.innerHTML = ruler;
 
@@ -471,12 +510,18 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
   // LG's logo files live under /mnt/lg and can't be loaded by the page itself.
   function loadLogos() {
-    if (logosBusy || Date.now() < logosRetryAt || document.hidden || mode !== "guide") {
+    if (
+      logosBusy ||
+      Date.now() < logosRetryAt ||
+      document.hidden ||
+      mode !== "guide" ||
+      settings.channelColumn !== "logo"
+    ) {
       return;
     }
     const list = channels();
     const want: Array<string> = [];
-    for (let r = Math.max(0, top - ROWS); r < Math.min(list.length, top + 2 * ROWS); r++) {
+    for (let r = Math.max(0, top - lay.rows); r < Math.min(list.length, top + 2 * lay.rows); r++) {
       const p = list[r].logo;
       if (p && logos[p] === undefined && want.indexOf(p) < 0) {
         want.push(p);
@@ -568,9 +613,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       "<span>" +
       day(p.start, t) +
       '</span><span class="d-when">' +
-      clock(p.start) +
-      "–" +
-      clock(p.end) +
+      timeRange(p.start, p.end, settings.clock === "12") +
       "</span><span>" +
       duration(p.end - p.start) +
       "</span>";
@@ -588,7 +631,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       '<span class="d-status' +
       (live ? " live" : "") +
       '">' +
-      escapeHtml(status(p.start, p.end, t)) +
+      escapeHtml(status(p.start, p.end, t, settings.clock === "12")) +
       "</span>" +
       progress +
       (reminded(p) ? '<span class="d-remind">' + BELL + "Reminder set</span>" : "") +
@@ -682,7 +725,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     mode = "guide";
     els.message.hidden = true;
-    if (!document.hidden) {
+    if (!document.hidden && settings.preview !== "off") {
       preview.start();
     }
     jumpTo(openingRow());
@@ -732,7 +775,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     const list = channels();
     const order = [row];
-    for (let r = top; r < Math.min(list.length, top + ROWS); r++) {
+    for (let r = top; r < Math.min(list.length, top + lay.rows); r++) {
       if (r !== row) {
         order.push(r);
       }
@@ -759,14 +802,14 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (row < top) {
       top = row;
     }
-    if (row >= top + ROWS) {
-      top = row - ROWS + 1;
+    if (row >= top + lay.rows) {
+      top = row - lay.rows + 1;
     }
-    top = Math.max(0, Math.min(top, Math.max(0, n - ROWS)));
+    top = Math.max(0, Math.min(top, Math.max(0, n - lay.rows)));
   }
   function jumpTo(r: number) {
     focusRow(r);
-    top = Math.max(0, Math.min(row, channels().length - ROWS));
+    top = Math.max(0, Math.min(row, channels().length - lay.rows));
   }
 
   function cancelDigits() {
@@ -806,6 +849,11 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const f = focused(nowS());
     if (!f || tuning) {
       return;
+    }
+    if (settings.ok === "stay" && preview.active() && f.c.cid) {
+      preview.adopt(f.c.cid);
+      setLastChannel(f.c.id);
+      return toast("Watching " + f.c.name, 2000);
     }
     tuning = true;
     toast("Opening " + f.c.name + "…", 10_000);
@@ -936,17 +984,17 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         focusRow(row + 1);
         break;
       case KEY.CH_UP:
-        top = Math.max(0, top - ROWS);
-        focusRow(row - ROWS);
+        top = Math.max(0, top - lay.rows);
+        focusRow(row - lay.rows);
         break;
       case KEY.CH_DOWN:
-        top = Math.min(Math.max(0, channels().length - ROWS), top + ROWS);
-        focusRow(row + ROWS);
+        top = Math.min(Math.max(0, channels().length - lay.rows), top + lay.rows);
+        focusRow(row + lay.rows);
         break;
       case KEY.LEFT:
       case KEY.RIGHT:
         if (c) {
-          view = moveHorizontal(cellsOf(c, t), view, k === KEY.RIGHT ? 1 : -1, t);
+          view = moveHorizontal(cellsOf(c, t), view, k === KEY.RIGHT ? 1 : -1, t, lay.span);
         }
         break;
       case KEY.RED:
@@ -1008,7 +1056,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         }
       });
     } else {
-      if (mode === "guide") {
+      if (mode === "guide" && settings.preview !== "off") {
         preview.start();
       }
       onTick();

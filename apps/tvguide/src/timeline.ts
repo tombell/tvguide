@@ -47,29 +47,35 @@ export interface View {
   anchor: number;
 }
 
-export function windowBounds(nowS: number) {
+export function windowBounds(nowS: number, span = SPAN) {
   const min = floorHalfHour(nowS);
-  return { min, max: min + AHEAD - SPAN };
+  return { min, max: min + AHEAD - span };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export function moveHorizontal(cells: Array<Cell>, view: View, dir: 1 | -1, nowS: number): View {
-  const b = windowBounds(nowS);
+export function moveHorizontal(
+  cells: Array<Cell>,
+  view: View,
+  dir: 1 | -1,
+  nowS: number,
+  span = SPAN,
+): View {
+  const b = windowBounds(nowS, span);
   const i = indexAt(cells, view.anchor);
   const cur = cells[i];
   const target = cells[i + dir];
-  const runsOn = dir === 1 ? !cur || cur.end > view.ws + SPAN : !cur || cur.start < view.ws;
+  const runsOn = dir === 1 ? !cur || cur.end > view.ws + span : !cur || cur.start < view.ws;
   if (!target || runsOn) {
     const ws = clamp(view.ws + dir * STEP, b.min, b.max);
     const lo = Math.max(ws, cur ? cur.start : ws);
-    const hi = Math.min(ws + SPAN, cur ? cur.end : ws + SPAN) - 1;
+    const hi = Math.min(ws + span, cur ? cur.end : ws + span) - 1;
     if (ws !== view.ws || !target) {
       return { ws, anchor: clamp(view.anchor, lo, Math.max(lo, hi)) };
     }
   }
   const shows = (ws: number) =>
-    Math.min(target.end, ws + SPAN) - Math.max(target.start, ws) >=
+    Math.min(target.end, ws + span) - Math.max(target.start, ws) >=
     Math.min(MIN_VISIBLE, target.end - target.start);
   let ws = view.ws;
   if (!shows(ws)) {
@@ -81,4 +87,15 @@ export function moveHorizontal(cells: Array<Cell>, view: View, dir: 1 | -1, nowS
 
 export function atNow(nowS: number): View {
   return { ws: windowBounds(nowS).min, anchor: nowS };
+}
+
+/** Keeps the focused time on screen after the window's length changes. */
+export function fitWindow(view: View, nowS: number, span: number): View {
+  const b = windowBounds(nowS, span);
+  const ws = clamp(
+    view.anchor >= view.ws + span ? floorHalfHour(view.anchor) : view.ws,
+    b.min,
+    b.max,
+  );
+  return { ws, anchor: clamp(view.anchor, ws, ws + span - 1) };
 }

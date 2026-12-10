@@ -2,9 +2,20 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n: number) => (n < 10 ? "0" : "") + n;
 
-export function clock(s: number): string {
+export function clock(s: number, hour12 = false): string {
   const d = new Date(s * 1000);
-  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const h = d.getHours();
+  if (hour12) {
+    return (h % 12 || 12) + ":" + pad(d.getMinutes()) + (h < 12 ? "am" : "pm");
+  }
+  return pad(h) + ":" + pad(d.getMinutes());
+}
+
+/** "21:00–22:00", or "9:00–10:00pm" with the first am/pm left out when both are the same. */
+export function timeRange(start: number, end: number, hour12 = false): string {
+  const a = clock(start, hour12);
+  const b = clock(end, hour12);
+  return (hour12 && a.slice(-2) === b.slice(-2) ? a.slice(0, -2) : a) + "–" + b;
 }
 
 const dayNumber = (s: number) => {
@@ -33,7 +44,7 @@ export function duration(sec: number): string {
   return h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
 
-export function status(start: number, end: number, nowS: number): string {
+export function status(start: number, end: number, nowS: number, hour12 = false): string {
   if (end <= nowS) {
     return "Ended";
   }
@@ -43,7 +54,7 @@ export function status(start: number, end: number, nowS: number): string {
   if (start - nowS < 3 * 3600) {
     return "Starts in " + duration(start - nowS);
   }
-  return day(start, nowS) + " " + clock(start);
+  return day(start, nowS) + " " + clock(start, hour12);
 }
 
 const HTML_ESCAPES = new Map<string, string>([
