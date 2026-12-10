@@ -13,6 +13,7 @@ import { clock, day, duration, escapeHtml, fitWords, status, timeRange } from ".
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import { createPreview } from "./preview.ts";
+import { createSettingsScreen } from "./settings-screen.ts";
 import { layout, loadSettings, saveSettings } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 import {
@@ -168,11 +169,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     '<div class="preview" id="preview"><div class="preview-cover" id="preview-cover"></div></div>' +
     '<div class="ruler" id="ruler"></div>' +
     '<div class="grid" id="grid"></div>' +
+    '<div class="settings" id="settings" hidden></div>' +
     '<footer class="footer"><span class="legend">' +
     '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now' +
     '<b><span class="k-dot k-green"></span></b><span id="fav-label"></span>' +
     '<b><span class="k-dot k-yellow"></span></b><span id="remind-label">Set reminder</span>' +
-    '<b><span class="k-dot k-blue"></span></b><span id="all-label"></span>' +
+    '<b><span class="k-dot k-blue"></span></b>Settings' +
     "<b>0–9</b>Channel<b>Back</b>Exit" +
     '</span><span class="status" id="status"></span></footer>' +
     '<div class="message" id="message" hidden></div>' +
@@ -309,14 +311,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     jumpTo(Math.max(0, i));
     toast(group ? groupName(group) : "Every channel", 2000);
   }
-  const allLabel = root.querySelector("#all-label");
   const remindLabel = root.querySelector("#remind-label");
-  const labelAll = () => {
-    if (allLabel) {
-      allLabel.textContent = showAll ? "Show less" : "Show all";
-    }
-  };
-  labelAll();
 
   function applyLook() {
     root.style.setProperty("--row-h", lay.rowH + "px");
@@ -347,7 +342,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       const c = channels()[row];
       const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
       showAll = next.allChannels;
-      labelAll();
       const i = channels().findIndex(
         (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
       );
@@ -358,15 +352,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   }
   const setShowAll = (on: boolean) =>
     applySettings(Object.assign({}, settings, { allChannels: on }));
-  function toggleAll() {
-    setShowAll(!showAll);
-    toast(
-      showAll
-        ? "Showing radio and SD channels too"
-        : "Showing TV channels, in HD where there’s a choice",
-      2500,
-    );
-  }
   const reminded = (p: Programme | null) => !!p && !!p.remind && !!tuner.reminders()[p.remind.id];
   const cellsOf = (c: Channel, t: number) => {
     const from = windowBounds(t).min;
@@ -935,6 +920,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       showMessage("Loading channels…", "", "");
       followWatched();
       void refresh();
+    } else if (screen.isOpen()) {
+      screen.key(KEY.OK);
+      render();
     } else if (mode === "guide") {
       if (digits) {
         commitDigits();
@@ -944,8 +932,19 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
   }
 
+  const screen = createSettingsScreen(
+    requireElement(root, "settings"),
+    () => settings,
+    (next) => applySettings(next),
+  );
+
   function onKey(e: KeyboardEvent) {
     const k = e.keyCode;
+    if (screen.isOpen()) {
+      e.preventDefault();
+      screen.key(k);
+      return render();
+    }
     if (k === KEY.BACK || k === KEY.ESCAPE) {
       e.preventDefault();
       if (digits) {
@@ -1001,7 +1000,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         view = atNow(t);
         break;
       case KEY.BLUE:
-        toggleAll();
+        screen.open();
         break;
       case KEY.GREEN:
         cycleGroup();
@@ -1070,6 +1069,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     clearTimeout(closeTimer);
     preview.rebase();
     cancelDigits();
+    screen.close();
     bringToFront();
     view = atNow(nowS());
     followWatched();

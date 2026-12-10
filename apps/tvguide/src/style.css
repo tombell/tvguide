@@ -402,6 +402,72 @@ body {
   pointer-events: none;
 }
 
+/* Settings: a panel over the right of the grid, so changes show beside it. */
+.settings {
+  position: absolute;
+  right: 0;
+  top: 252px;
+  width: 720px;
+  height: 778px;
+  box-sizing: border-box;
+  padding: 28px 48px 0 40px;
+  background: var(--bg);
+  border-left: 1px solid var(--rule-strong);
+}
+.s-head {
+  margin: 0 0 20px;
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 600;
+}
+.s-row {
+  height: 72px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  line-height: 72px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.s-name {
+  color: var(--ink-2);
+}
+.s-value {
+  float: right;
+  color: var(--dim);
+}
+.s-row.focus {
+  background: var(--paper);
+  border-bottom-color: var(--paper);
+}
+.s-row.focus .s-name,
+.s-row.focus .s-value {
+  color: var(--paper-ink);
+}
+.s-row.focus .s-value {
+  font-weight: 600;
+}
+.s-arrow {
+  margin: 0 12px;
+  font-style: normal;
+  font-weight: 400;
+  color: #5a564e;
+}
+.s-hint {
+  margin: 20px 0 0;
+  font-size: 21px;
+  color: var(--dim);
+}
+.s-hint b {
+  margin: 0 8px 0 28px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.s-hint b:first-child {
+  margin-left: 0;
+}
+
 /* Rows setting: 7 rows of 102 px have room to spare, 11 rows of 65 px only for the title. */
 #app[data-rows="7"] .cell {
   padding-top: 20px;
