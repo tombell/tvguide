@@ -147,7 +147,7 @@ export function hasBridge(): boolean {
   return typeof window !== "undefined" && typeof window.PalmServiceBridge === "function";
 }
 
-function isLunaReply(value: unknown): value is LunaReply {
+export function isLunaReply(value: unknown): value is LunaReply {
   return typeof value === "object" && value !== null;
 }
 

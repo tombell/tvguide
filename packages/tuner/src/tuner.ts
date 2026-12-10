@@ -12,7 +12,7 @@ const REMINDERS_FRESH_MS = 2 * 60 * 1000;
 const RESERVATIONS = "luna://com.webos.service.tvReservationAgent/";
 // LG marks its online listings 3 (the BBC and Channel 4 here) or 2 (ITV); the broadcast schedule is 1
 const ONLINE = [2, 3];
-const LOCAL_TIME = /^\d{4},\d{1,2},\d{1,2},\d{1,2},\d{1,2},\d{1,2}$/;
+const LOCAL_TIME = /^(\d{4}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2})$/;
 const BEFORE_S = 2 * 3600;
 // The broadcast schedule covers about 7 days once the TV has collected it, which took under 3 hours after a restart.
 const AFTER_S = 7 * 24 * 3600;
@@ -106,7 +106,7 @@ export interface Snapshot {
 }
 
 export function parseTime(s: unknown): number {
-  const m = /^(\d{4}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2})$/.exec(String(s || ""));
+  const m = LOCAL_TIME.exec(String(s || ""));
   return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000) : 0;
 }
 

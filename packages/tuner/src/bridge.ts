@@ -1,4 +1,4 @@
-import { hasBridge, lunaCall } from "./luna.ts";
+import { hasBridge, isLunaReply, lunaCall } from "./luna.ts";
 import type { LunaPayload, LunaReply } from "./luna.ts";
 
 export type { LunaPayload, LunaReply };
@@ -58,10 +58,6 @@ export function setTransport(l: Luna | null): void {
 
 const NO_EXEC = /does not exist|not found|denied|not allowed|permission/i;
 const NO_IMPERSONATION = /denied|not allowed|permission/i;
-
-function isLunaReply(value: unknown): value is LunaReply {
-  return typeof value === "object" && value !== null;
-}
 
 function parseOutput(out: string): LunaReply | null {
   const lines = out.split("\n").filter((l) => l.trim());
