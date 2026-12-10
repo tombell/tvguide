@@ -447,8 +447,8 @@ async function both(
   const errors = [x && x.error, y.error].filter(Boolean);
   if (errors.length && !(x && x.rows.length) && !y.rows.length) {
     throw (
-      errors.filter((e) => e instanceof NotWebOSError)[0] ||
-      errors.filter((e) => e instanceof RootUnavailableError)[0] ||
+      errors.find((e) => e instanceof NotWebOSError) ||
+      errors.find((e) => e instanceof RootUnavailableError) ||
       errors[0]
     );
   }
@@ -664,8 +664,10 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       return by;
     });
 
+  const channelById = (id: string) => channels.value.find((c) => c.id === id);
+
   function ensureSchedule(id: string): Promise<void> {
-    const ch = channels.value.filter((c) => c.id === id)[0];
+    const ch = channelById(id);
     if (!ch) {
       return Promise.resolve();
     }
@@ -742,7 +744,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     }
   }
   function remind(channelId: string, p: Programme) {
-    const c = channels.value.filter((x) => x.id === channelId)[0];
+    const c = channelById(channelId);
     if (!c || !c.cid || !p.remind) {
       return Promise.resolve({ ok: false, error: "no listing to set a reminder from" });
     }
@@ -768,7 +770,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   }
 
   async function tune(id: string) {
-    const c = channels.value.filter((x) => x.id === id)[0];
+    const c = channelById(id);
     if (!c || !c.cid) {
       return { ok: false, error: "unknown channel" };
     }
