@@ -156,6 +156,22 @@ returned the same broadcast rows, so the guide doesn't use it.
 This goes to `applicationManager/launch` as an ordinary app call (no root). Behaviour when Live TV is already open, or
 the TV is on another input, is still to be confirmed on a TV.
 
+## Live picture
+
+A web page can show broadcast TV with `<video autoplay muted><source type="service/webos-broadcast" src="tv://">`.
+WAM opens a `utp.broadcast` session for the app's window (`open` with `updateLastChannelId: true`), takes the
+picture and sound from Live TV (whose window is then "blocked"), and starts on Live TV's channel in about 2 s.
+`muted` mutes it. Removing the element closes the session and hands the tuner back.
+
+- `video.mediaId` is the session's `broadcastId` (`000000b6-4592-…`; the `b6F35…` id in the DVB logs isn't).
+- `utp.broadcast/getCurrentChannel { "broadcastId" }` gives the channel it shows (`channel.channelId`).
+- `utp.broadcast/changeChannel { "broadcastId", "channelId", "connection_timeout": 500 }` retunes it. `open`,
+  `changeChannel` and `close` are in `default.permission`; `getChannelState` and `bind` aren't.
+- The test TV has one tuner (`tv.hw.supportDualTuner` false), and because of `updateLastChannelId` a channel change
+  also becomes Live TV's channel (`lastchannel.json`), so the guide changes it back when it leaves.
+- LG's own guide shares Live TV's pipeline instead (`utp.broadcast/bind`, private), shrinking Live TV's picture into
+  its box, or opens its own with `utp.broadcast/open { "options": { "appId", "windowId" } }`.
+
 ## Reminders
 
 LG's guide sets a reminder by launching `com.webos.app.dvrpopup` with `activateType: "setReminder"` and the

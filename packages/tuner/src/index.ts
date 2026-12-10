@@ -1,5 +1,5 @@
 export { luna, readLogos, readWatchedChannel, setTransport } from "./bridge.ts";
-export type { WatchedChannel } from "./bridge.ts";
+export type { LunaPayload, WatchedChannel } from "./bridge.ts";
 export {
   createTuner,
   findWatched,

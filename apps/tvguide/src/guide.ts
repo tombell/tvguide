@@ -12,6 +12,7 @@ import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvg
 import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
+import { createPreview } from "./preview.ts";
 import {
   favouriteGroup,
   lastChannel,
@@ -163,6 +164,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   root.innerHTML =
     '<section class="details" id="details"></section>' +
     '<img class="art" id="art" alt="">' +
+    '<div class="preview" id="preview"><div class="preview-cover" id="preview-cover"></div></div>' +
     '<div class="ruler" id="ruler"></div>' +
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
@@ -183,6 +185,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     toast: requireElement(root, "toast"),
   };
   const art = root.querySelector<HTMLImageElement>("#art");
+  const previewCover = requireElement(root, "preview-cover");
+  const preview = createPreview(requireElement(root, "preview"), previewCover, () => render());
 
   let mode: "loading" | "error" | "guide" = "loading";
   let view: View = atNow(nowS());
@@ -529,10 +533,16 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
   function renderDetails(t: number) {
     const f = focused(t);
+    if (f && f.c.cid) {
+      if (previewCover.textContent !== f.c.name) {
+        previewCover.textContent = f.c.name;
+      }
+      preview.show(f.c.cid);
+    }
     if (remindLabel) {
       remindLabel.textContent = f && reminded(f.cell.p) ? "Remove reminder" : "Set reminder";
     }
-    showArt(f && f.cell.p && f.cell.p.img ? f.cell.p.img : "");
+    showArt(!preview.active() && f && f.cell.p && f.cell.p.img ? f.cell.p.img : "");
     if (!f) {
       els.details.innerHTML = "";
       return;
@@ -672,6 +682,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     mode = "guide";
     els.message.hidden = true;
+    if (!document.hidden) {
+      preview.start();
+    }
     jumpTo(openingRow());
     render();
   }
@@ -796,8 +809,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     tuning = true;
     toast("Opening " + f.c.name + "…", 10_000);
+    preview.keep(true);
     const r = await tuner.tune(f.c.id);
     tuning = false;
+    if (!r.ok) {
+      preview.keep(false);
+    }
     if (r.ok) {
       setLastChannel(f.c.id);
       // close once Live TV is in front (closing at once can race the switch); the timeout covers a TV that never hides us
@@ -840,6 +857,19 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     render();
   }
 
+  // Back or Exit: put Live TV back on its channel first, as the preview may have moved the tuner
+  let leaving = false;
+  function leave() {
+    if (leaving) {
+      return;
+    }
+    leaving = true;
+    void preview.restore().then(() => {
+      preview.stop();
+      window.close();
+    });
+  }
+
   let closing = false;
   let closeTimer = 0;
   function closeWhenHidden() {
@@ -873,7 +903,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       if (digits) {
         cancelDigits();
       } else {
-        window.close();
+        leave();
       }
       return;
     }
@@ -970,7 +1000,17 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return window.close();
     }
     setActive(!document.hidden);
-    if (!document.hidden) {
+    if (document.hidden) {
+      // another app came in front (Home, Input): hand the tuner back on Live TV's channel
+      void preview.restore().then(() => {
+        if (document.hidden) {
+          preview.stop();
+        }
+      });
+    } else {
+      if (mode === "guide") {
+        preview.start();
+      }
       onTick();
     }
   });
@@ -978,7 +1018,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   document.addEventListener("webOSRelaunch", () => {
     // reopened just after tuning: stay open
     closing = false;
+    leaving = false;
     clearTimeout(closeTimer);
+    preview.rebase();
     cancelDigits();
     bringToFront();
     view = atNow(nowS());

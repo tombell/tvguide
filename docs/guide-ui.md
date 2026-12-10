@@ -6,12 +6,12 @@ Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model),
 
 Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `appinfo.json` asks for `1920x1080`.
 
-| Area                                                                                                                                                                             | Top  | Height |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
-| Details panel: channel, day and time, status, progress, reminder, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 picture | 36   | 200    |
-| Time ruler (half hours), the day and the favourite list being shown                                                                                                              | 252  | 44     |
-| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                           | 300  | 720    |
-| Footer: key legend, status (updating / data unavailable)                                                                                                                         | 1030 | 36     |
+| Area                                                                                                                                                                                                       | Top  | Height |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
+| Details panel: channel, day and time, status, progress, reminder, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 live picture or programme picture | 36   | 200    |
+| Time ruler (half hours), the day and the favourite list being shown                                                                                                                                        | 252  | 44     |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                                                     | 300  | 720    |
+| Footer: key legend, status (updating / data unavailable)                                                                                                                                                   | 1030 | 36     |
 
 The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
 rows and programmes instead of boxes, and one signal colour (red-orange) for what's on air.
@@ -22,6 +22,11 @@ rows and programmes instead of boxes, and one signal colour (red-orange) for wha
 - Programmes on now have a slightly lighter background and full-strength titles. The part already shown is shaded a
   touch lighter again. Only the now line and ruler tag use the signal colour, so it doesn't repeat down every row.
 - The focused cell is a solid paper-coloured block with dark text.
+- The box at the top right shows the focused channel live, muted. It follows focus once it has rested for a second,
+  with the channel's name over the box until the new picture has had 1.5 s to arrive. The TV has one tuner, so this
+  moves Live TV too: Back, Home or another app puts Live TV back on the channel it was on when the guide opened,
+  and OK keeps the focused channel. When there's no broadcast to show (another input, or not a TV) the box shows the
+  programme's picture instead.
 - Each row shows the channel's logo in place of its name, as LG's guide does, using the logo files LG keeps on the
   TV. A channel without a logo, or whose logo fails to load, shows its name. The details panel always shows the name.
 - Logos are read through the root bridge for the rows on screen and a page either side. Each one is scaled down to

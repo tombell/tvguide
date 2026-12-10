@@ -71,6 +71,8 @@ export interface LunaReply {
   channelGroupList?: Array<RawGroup>;
   results?: Array<RawProgramme & RawReservation>;
   scheduleId?: string;
+  /** utp.broadcast/getCurrentChannel: the channel a broadcast video is showing. */
+  channel?: { channelId?: string };
   programList?: Array<RawProgramme>;
   next?: string;
 }
@@ -118,6 +120,8 @@ export interface LunaPayload {
   repeatedWeekday?: number;
   title?: string;
   scheduleIdList?: Array<string>;
+  broadcastId?: string;
+  connection_timeout?: number;
 }
 
 export interface ReservationTime {
