@@ -64,9 +64,12 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
 - `favoriteGroup` lists the favourite groups a channel is in (`["A"]`; LG has eight, `A` to `H`), and
   `favoriteIdxA` to `favoriteIdxH` give its place in each (from 0; 250 when it isn't in that group).
   `iepg/getFavoriteGroupList` (private to iepg, so through the root bridge) names them: `channelGroupName` `A` to
-  `H`, `userEditedName` "Favorite 1" until the viewer renames it, `isFavoriteGroup` true. LG's channel list edits
-  groups with `iepg/setChannelFavoriteGroup` `{ "channelId": [...], "favoriteGroup": ["A"] }`, which saved the group
-  but replied `returnValue: false`; the guide only reads them.
+  `H`, `userEditedName` "Favorite 1" until the viewer renames it, `isFavoriteGroup` true. LG's channel list adds
+  channels to a group with `iepg/setChannelFavoriteGroup` and removes them with
+  `iepg/releaseChannelFavoriteGroup`, both taking `{ "channelId": [...], "favoriteGroup": ["A"] }`. Both reply
+  `returnValue: false` even when the change is saved, so read the group back to check. Setting `favoriteGroup: []`
+  removes nothing and holds iepg's edit lock for a while: calls meanwhile log "other edit is in progress" and do
+  nothing. The guide only reads favourites.
 - Order: `majorNumber`, then `minorNumber`, then name. This is CleanYourTV's approach and is meant to match the TV's
   own order (still to be confirmed on Freeview, see [development.md](development.md)).
 
