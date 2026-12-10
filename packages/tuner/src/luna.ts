@@ -13,6 +13,7 @@ export interface RawProgramme {
   isAD?: boolean;
   isSignLanguage?: boolean;
   guidance?: string;
+  imgUrl?: string;
 }
 
 export interface ChannelListNames {

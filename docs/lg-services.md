@@ -86,6 +86,8 @@ reaches only about 12 hours ahead.
   - `isSubtitle`, `isAD`, `isSignLanguage`: access services. UK descriptions also end with them, e.g. `[AD,S]`, which
     `epgdb` rows carry too; the guide takes either and drops the marker from the text.
   - `guidance`: a content warning ("Strong language"), on about 1 in 10 programmes. `parentalRating` is always empty.
+  - `imgUrl`: a picture for 271 of the 299. 43 are the BBC's own (`https://ichef.bbci.co.uk/…/480x270_…jpg`), the rest
+    Gracenote's through LG's servers (`http://eic-img-ngfts.lge.com/fts/gftsDownload.lge?…`, 414 px tall or square).
   - `programMainTitle` and `seriesTitle` name the series, not the programme ("BBC News at Six" for a "BBC News"), so the
     guide doesn't use them.
 

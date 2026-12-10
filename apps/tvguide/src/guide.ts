@@ -34,6 +34,7 @@ const SCHEDULE_DELAY_MS = 250;
 const SCHEDULE_PARALLEL = 2;
 const CLOSE_FALLBACK_MS = 3000;
 const LOGO_SAVE_DELAY_MS = 2000;
+const ART_DELAY_MS = 400;
 const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger failed to shrink
 const NOW_TAG_W = 96;
 
@@ -140,6 +141,7 @@ function requireElement(root: HTMLElement, id: string): HTMLElement {
 export function createGuide(root: HTMLElement, tuner: Tuner) {
   root.innerHTML =
     '<section class="details" id="details"></section>' +
+    '<img class="art" id="art" alt="">' +
     '<div class="ruler" id="ruler"></div>' +
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
@@ -156,6 +158,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     message: requireElement(root, "message"),
     toast: requireElement(root, "toast"),
   };
+  const art = root.querySelector<HTMLImageElement>("#art");
 
   let mode: "loading" | "error" | "guide" = "loading";
   let view: View = atNow(nowS());
@@ -365,8 +368,31 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     );
   }
 
+  // The programme picture fades in beside the details once focus has rested on it, and never moves the text.
+  let artWanted = "";
+  let artTimer = 0;
+  function showArt(url: string) {
+    if (!art || url === artWanted) {
+      return;
+    }
+    artWanted = url;
+    clearTimeout(artTimer);
+    art.classList.remove("shown");
+    if (url) {
+      artTimer = window.setTimeout(() => {
+        art.onload = () => {
+          if (artWanted === url) {
+            art.classList.add("shown");
+          }
+        };
+        art.src = url;
+      }, ART_DELAY_MS);
+    }
+  }
+
   function renderDetails(t: number) {
     const f = focused(t);
+    showArt(f && f.cell.p && f.cell.p.img ? f.cell.p.img : "");
     if (!f) {
       els.details.innerHTML = "";
       return;
@@ -426,7 +452,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         : "") +
       "</div>" +
       '<h1 class="d-title">' +
+      '<span class="d-name">' +
       escapeHtml(p.title) +
+      "</span>" +
       (episode ? '<span class="d-sub">' + escapeHtml(episode) + "</span>" : "") +
       "</h1>" +
       (p.desc || p.guide
@@ -448,6 +476,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   }
 
   function showMessage(title: string, body: string, hint: string) {
+    showArt("");
     els.message.innerHTML =
       "<h1>" +
       escapeHtml(title) +

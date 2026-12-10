@@ -503,3 +503,24 @@ void test("episode details come from the broadcaster's text first, then LG's num
   assert.equal(dated && dated.sub, undefined);
   assert.equal(dated && dated.guide, "Strong language");
 });
+
+const pictureOf = (imgUrl: string) => {
+  const p = parseProgramme(
+    { programName: "Show", startTime: tv(20, 0), endTime: tv(21, 0), imgUrl },
+    0,
+    Infinity,
+  );
+  return p && p.img;
+};
+
+void test("a programme picture must be a web address", () => {
+  const bbc = "https://ichef.bbci.co.uk/redbutton-ichef/480x270_bbcdk/p0nnqlpp.jpg";
+  const lg =
+    "http://eic-img-ngfts.lge.com/fts/gftsDownload.lge?biz_code=GRACE_NOTE&func_code=GRACE_NOTE_IMAGE&file_path=/metadata/gn/image/p31461527_e_h10_aa_414.jpg";
+  assert.equal(pictureOf(bbc), bbc);
+  assert.equal(pictureOf(lg), lg);
+  assert.equal(pictureOf(""), undefined);
+  assert.equal(pictureOf("javascript:alert(1)"), undefined);
+  assert.equal(pictureOf("file:///mnt/lg/x.png"), undefined);
+  assert.equal(pictureOf('https://x.test/a.jpg" onerror="alert(1)'), undefined);
+});

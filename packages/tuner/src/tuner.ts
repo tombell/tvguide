@@ -15,6 +15,7 @@ const ACCESS = ["S", "AD", "SL"];
 const ACCESS_SUFFIX = /\s*\[((?:S|AD|SL|HD)(?:,(?:S|AD|SL|HD))*)\]$/;
 const EPISODE_SUFFIX = /\s*\(S(\d+) Ep(\d+)(?:\/(\d+))?\)$/; // Channel 4: "(S4 Ep34/35)"
 const EPISODE_PREFIX = /^(\d+)\/(\d+)\.\s*/;
+const IMAGE_URL = /^https?:\/\/[^\s"'<>]{1,500}$/;
 const DATE = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
 const DATE_SUFFIX = /:\s*\d{1,2}\/\d{1,2}\/\d{4}$/; // iepg takes local times: widen by max UTC offset to cover any time zone
 
@@ -42,6 +43,8 @@ export interface Programme {
   access?: string;
   /** Content warning, e.g. "Strong language". */
   guide?: string;
+  /** A picture of the programme on the web: the BBC's own, or Gracenote's through LG's servers. */
+  img?: string;
 }
 
 type ErrorKind = "platform" | "root" | "empty" | "service";
@@ -202,6 +205,10 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
   const guide = String(p.guidance || "").trim();
   if (guide) {
     out.guide = guide;
+  }
+  const img = String(p.imgUrl || "");
+  if (IMAGE_URL.test(img)) {
+    out.img = img;
   }
   return out;
 }

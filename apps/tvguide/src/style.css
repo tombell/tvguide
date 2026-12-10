@@ -46,7 +46,23 @@ body {
   height: 196px;
   overflow: hidden;
 }
+/* The picture box is kept clear even when empty, so text never moves when a picture arrives. */
+.art {
+  position: absolute;
+  right: 48px;
+  top: 40px;
+  width: 348px;
+  height: 196px;
+  object-fit: cover;
+  background: var(--rule-strong);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.art.shown {
+  opacity: 1;
+}
 .d-meta {
+  max-width: 1440px;
   height: 32px;
   line-height: 32px;
   font-size: 24px;
@@ -90,6 +106,9 @@ body {
   background: var(--signal);
 }
 .d-title {
+  display: flex;
+  align-items: baseline;
+  max-width: 1440px;
   margin: 10px 0 8px;
   font-size: 54px;
   line-height: 64px;
@@ -98,7 +117,18 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The title and its episode share a line: each is cut with its own ellipsis, the episode first. */
+.d-title .d-name,
 .d-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.d-title .d-name {
+  flex: 0 1 auto;
+}
+.d-sub {
+  flex: 0 1000 auto;
   margin-left: 24px;
   font-size: 30px;
   font-weight: 400;
