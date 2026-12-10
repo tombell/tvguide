@@ -19,7 +19,7 @@ const AFTER_S = 7 * 24 * 3600;
 // LG's online listings reach under a day ahead, and asking it for a week took 0.6 s a channel instead of 0.26 s.
 const ONLINE_AFTER_S = 48 * 3600;
 const DESCRIPTION_MAX = 600;
-const ZONE_S = 14 * 3600;
+const ZONE_S = 14 * 3600; // iepg takes local times: widen by max UTC offset to cover any time zone
 const ACCESS = ["S", "AD", "SL"];
 const HD_SERVICE = 25; // DVB "H.264/AVC HD digital television"
 const ACCESS_SUFFIX = /\s*\[((?:S|AD|SL|HD)(?:,(?:S|AD|SL|HD))*)\]$/;
@@ -27,7 +27,7 @@ const EPISODE_SUFFIX = /\s*\(S(\d+) Ep(\d+)(?:\/(\d+))?\)$/; // Channel 4: "(S4 
 const EPISODE_PREFIX = /^(\d+)\/(\d+)\.\s*/;
 const IMAGE_URL = /^https?:\/\/[^\s"'<>]{1,500}$/;
 const DATE = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
-const DATE_SUFFIX = /:\s*\d{1,2}\/\d{1,2}\/\d{4}$/; // iepg takes local times: widen by max UTC offset to cover any time zone
+const DATE_SUFFIX = /:\s*\d{1,2}\/\d{1,2}\/\d{4}$/;
 
 export interface Channel {
   id: string;
