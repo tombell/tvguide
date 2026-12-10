@@ -6,7 +6,7 @@ import type { Programme } from "@tvguide/tuner";
 import { indexAt, moveHorizontal, rowCells, shift, SPAN, windowBounds } from "../src/timeline.ts";
 
 const H = 3600;
-const NOW = 1_800_000_000 + 600; // 10 minutes past a half hour
+const NOW = 1_800_000_000 + 600;
 const WS = NOW - 600;
 const p = (start: number, end: number, title = "x"): Programme => ({
   start,
@@ -42,13 +42,13 @@ void test("Right scrolls through a programme longer than the window before movin
   const title = (v: { anchor: number }) => cells[indexAt(cells, v.anchor)].p?.title;
   let v = { ws: WS, anchor: NOW };
   v = moveHorizontal(cells, v, 1, NOW);
-  assert.deepEqual([title(v), v.ws], ["long", WS]); // starts inside the window: no scroll
+  assert.deepEqual([title(v), v.ws], ["long", WS]);
   v = moveHorizontal(cells, v, 1, NOW);
   assert.deepEqual([title(v), v.ws], ["long", WS + H]);
   v = moveHorizontal(cells, v, 1, NOW);
-  assert.deepEqual([title(v), v.ws], ["long", WS + 2 * H]); // now ends inside the window
+  assert.deepEqual([title(v), v.ws], ["long", WS + 2 * H]);
   v = moveHorizontal(cells, v, 1, NOW);
-  assert.deepEqual([title(v), v.ws], ["after", WS + 3 * H]); // one step shows it
+  assert.deepEqual([title(v), v.ws], ["after", WS + 3 * H]);
   v = moveHorizontal(cells, v, -1, NOW);
   assert.deepEqual([title(v), v.ws], ["long", WS + 3 * H]);
   v = moveHorizontal(cells, v, -1, NOW);
@@ -56,7 +56,6 @@ void test("Right scrolls through a programme longer than the window before movin
 });
 
 void test("a channel off air overnight never makes Right skip hours that other channels show", () => {
-  // on 23:30 to 00:30 (relative to WS), then nothing until 15:00 the next day
   const cells = rowCells(
     [p(WS, WS + H, "late"), p(WS + 16 * H, WS + 17 * H, "afternoon")],
     WS,

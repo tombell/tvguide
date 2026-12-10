@@ -1,6 +1,5 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-// Builds the app into dist/ (or serves it for desktop development with --dev).
 // One classic script, not an ES module: webOS 4's Chromium 53 has no module scripts.
 import { build, context } from "esbuild";
 

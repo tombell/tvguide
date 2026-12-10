@@ -18,7 +18,6 @@ import {
 void test("the payload reaches luna-send as one intact argument, whatever it contains", () => {
   const payload = { query: { from: "x'; rm -rf / #", where: [{ val: '$(reboot) `id` "q"' }] } };
   const cmd = lunaSendCommand("luna://com.webos.epgdb/find", payload, IEPG, 15_000);
-  // a stand-in luna-send that prints its arguments, one per line
   const out = execFileSync(
     "/bin/sh",
     [
@@ -59,7 +58,6 @@ void test("logos are read only from LG’s logo folders, and come back as data U
     assert.equal(isLogoPath(bad), false, bad);
     assert.throws(() => logoCommand([asked[0], bad]));
   }
-  // run the real command against a copy of the folder, with a stand-in for the TV's `base64 -w0`
   const root = mkdtempSync(tmpdir() + "/logos-");
   mkdirSync(root + dir, { recursive: true });
   writeFileSync(root + asked[0], Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
@@ -67,7 +65,6 @@ void test("logos are read only from LG’s logo folders, and come back as data U
     .split("/mnt/lg/")
     .join(root + "/mnt/lg/");
   try {
-    // a base64 that wraps its output, as BusyBox's does: the command joins the lines
     const out = execFileSync(
       "/bin/sh",
       ["-c", 'base64() { openssl base64 -in "$1" | fold -w 4; }; ' + cmd],
@@ -80,14 +77,12 @@ void test("logos are read only from LG’s logo folders, and come back as data U
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  // a reply cut off mid-file is dropped rather than handed to atob
   assert.deepEqual(
     parseLogos(asked[0] + "\tiVBORwECA\n" + asked[0] + "\tiVBORwECAw===\n", asked),
     {},
   );
 });
 
-/** A stand-in PalmServiceBridge answering the exec service with `reply`. */
 function onTv(reply: LunaReply) {
   (globalThis as { window?: unknown }).window = {
     PalmServiceBridge: class {

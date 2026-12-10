@@ -1,5 +1,4 @@
-/* Bundled with the app (the TV shouldn't need a network to draw text). Static weights: Chromium 53 has no variable
-   fonts. Latin and Latin Extended only, for accented channel and programme names. */
+/* Static weights: Chromium 53 has no variable fonts. */
 @font-face {
   font-family: "Golos Text";
   font-style: normal;

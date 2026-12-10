@@ -1,6 +1,3 @@
-// Draws the app icons (public/icon.png 80×80, public/largeIcon.png 130×130):
-// staggered listings rows in warm paper ink (#ede8dd) on near-black (#0d0c0a) with a time-ruler caret
-// and an inset signal pip (#ff5233) that punches out cleanly in Hearth's mono icon mode.
 // Run with `node scripts/icons.mjs` after changing the drawing; the PNGs are committed.
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -28,9 +25,9 @@ const chunk = (type, data) => {
   return Buffer.concat([len, td, c]);
 };
 
-const BG = [13, 12, 10]; // #0d0c0a
-const INK = [237, 232, 221]; // #ede8dd
-const SIGNAL = [255, 82, 51]; // #ff5233
+const BG = [13, 12, 10];
+const INK = [237, 232, 221];
+const SIGNAL = [255, 82, 51];
 
 const inRound = (x, y, x0, y0, w, h, r) => {
   const x1 = x0 + w,
@@ -43,7 +40,6 @@ const inRound = (x, y, x0, y0, w, h, r) => {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 };
 
-// Downward time-ruler caret: top edge y = 19.5, apex at (48.5, 26.5), width 10.
 const inCaret = (x, y) => {
   if (y < 19.5 || y > 26.5) {
     return false;
@@ -78,8 +74,8 @@ const sample = (ux, uy) => {
 
 function draw(size) {
   const px = new Uint8Array(size * size * 4);
-  const u = size / 100; // drawn on a 100-unit canvas
-  const aa = 4; // 4×4 supersampling for crisp anti-aliased edges
+  const u = size / 100;
+  const aa = 4;
   const inv = 1 / (aa * aa);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {

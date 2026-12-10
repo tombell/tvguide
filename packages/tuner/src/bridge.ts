@@ -1,9 +1,3 @@
-// The only privileged code in the app. LG's guide services (com.webos.epgdb, and iepg's event lists) answer only a
-// caller named com.webos.service.iepg or LG's own apps, which a web app can't be. As root, `luna-send -a <appId>` can, so those calls go through the
-// Homebrew Channel's exec service (the same route Hearth uses for its root features). Only the URIs in PRIVILEGED can
-// be sent that way, each only as its listed caller; everything else uses the app's own PalmServiceBridge.
-// The one other root command reads channel logos: LG keeps them under /mnt/lg, which the app's web view may not load.
-
 import { hasBridge, lunaCall } from "./luna.ts";
 import type { LunaPayload, LunaReply } from "./luna.ts";
 
@@ -23,16 +17,13 @@ const PRIVILEGED = new Map<string, string>([
   ["luna://com.webos.epgdb/find", IEPG],
 ]);
 
-/** The TV can't run root commands (no Homebrew Channel, or not rooted). */
 export class RootUnavailableError extends Error {}
-/** Not a webOS web view (and no development transport set). */
 export class NotWebOSError extends Error {}
 
 export function shellQuote(value: string): string {
   return "'" + value.replace(/'/g, String.raw`'\''`) + "'";
 }
 
-/** The root shell command for one privileged call. Throws for a URI or caller that isn't allow-listed. */
 export function lunaSendCommand(
   uri: string,
   payload: LunaPayload,
@@ -59,21 +50,17 @@ export function lunaSendCommand(
 }
 
 let transport: Luna | null = null;
-/** Development only: replace the TV with a fake (see dev.ts). */
 export function setTransport(l: Luna | null): void {
   transport = l;
 }
 
-// the exec service missing, or refusing this app
 const NO_EXEC = /does not exist|not found|denied|not allowed|permission/i;
-// luna-send ran but wasn't allowed to call as another app (not root)
 const NO_IMPERSONATION = /denied|not allowed|permission/i;
 
 function isLunaReply(value: unknown): value is LunaReply {
   return typeof value === "object" && value !== null;
 }
 
-/** The reply luna-send printed: the whole output, or its last line when warnings come first. */
 function parseOutput(out: string): LunaReply | null {
   const lines = out.split("\n").filter((l) => l.trim());
   for (const text of [out, lines[lines.length - 1] || ""]) {
@@ -123,13 +110,11 @@ export const luna: Luna = async (uri, payload, opts = {}) => {
   return { returnValue: false, errorText: detail || "no answer from " + uri };
 };
 
-// LG's downloaded channel logos, e.g. /mnt/lg/cmn_data/channel_logo/major_logo_img/251535565-51c9…_h356x200.png
 const LOGO_PATH =
   /^\/mnt\/lg\/cmn_data\/channel_logo\/(major|minor)_logo_img\/[\w-]+(\.[\w-]+)*\.png$/;
 export const isLogoPath = (path: string) => LOGO_PATH.test(path);
 
-/** The root shell command that prints each logo as "path<TAB>base64". Throws unless every path is one of LG's logos.
- *  base64's line breaks are stripped with tr: BusyBox base64 has no -w0. */
+// BusyBox base64 has no -w0, so strip line breaks with tr.
 export function logoCommand(paths: Array<string>): string {
   if (!paths.length || !paths.every(isLogoPath)) {
     throw new Error("not LG logo paths: " + paths.join(", "));
@@ -149,7 +134,6 @@ export interface LogoMap {
   [path: string]: string;
 }
 
-/** logoCommand's output -> data: URLs by path, for the paths asked for only. */
 export function parseLogos(out: string, asked: Array<string>): LogoMap {
   const found: LogoMap = {};
   for (const line of out.split("\n")) {
@@ -163,11 +147,10 @@ export function parseLogos(out: string, asked: Array<string>): LogoMap {
   return found;
 }
 
-/** Reads logos as data: URLs (the web view can't load them from /mnt/lg). Missing files are left out. */
 export async function readLogos(paths: Array<string>): Promise<LogoMap> {
   if (transport) {
     return {};
-  } // the development TV has no logo files
+  }
   if (!hasBridge()) {
     throw new NotWebOSError("not running on a webOS TV");
   }
