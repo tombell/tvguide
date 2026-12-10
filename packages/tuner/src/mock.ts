@@ -1,6 +1,3 @@
-// Development only: a fake TV that answers the same Luna calls, in the same shapes, as the real services (see tuner.ts).
-// Not part of the TV build (only dev.ts imports it).
-
 import type { Luna, LunaReply } from "./bridge.ts";
 import type { EpgdbQuery, RawProgramme } from "./luna.ts";
 import { parseTime } from "./tuner.ts";
@@ -97,7 +94,6 @@ export function createMockTv(opts: { latencyMs?: number; channels?: number } = {
   const sched: Record<string, Array<RawProgramme>> = {};
   channels.forEach((c, i) => {
     const rows: Array<RawProgramme> = [];
-    // every fifth channel has no guide data, like some real ones
     if (i % 5 !== 4) {
       for (let t = start, k = i; t < t0 + 72 * 3600; k++) {
         const len = STEPS[(k * 7 + i) % STEPS.length] * 60;
@@ -163,7 +159,6 @@ export function createMockTv(opts: { latencyMs?: number; channels?: number } = {
           resolve(page(sched[id] || [], q));
           return;
         }
-        // LG's guide service: the same programmes, asked by LG channelId
         if (uri.endsWith("/getCurrentNextEventList") || uri.endsWith("/getEventList")) {
           const now = uri.endsWith("/getCurrentNextEventList");
           const ids = payload.channelId ?? [];

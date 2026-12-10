@@ -17,7 +17,6 @@ const NAMES = {
   imgUrl: 6,
 };
 
-/** A fake Luna that answers from handlers and records each call. */
 function fake(handlers: Record<string, (p: LunaPayload) => LunaReply | Promise<LunaReply>>) {
   const calls: Array<{ uri: string; payload: LunaPayload; appId?: string }> = [];
   const luna: Luna = async (uri, payload, opts = {}) => {
@@ -33,7 +32,7 @@ function fake(handlers: Record<string, (p: LunaPayload) => LunaReply | Promise<L
 
 const channelList = (p: LunaPayload): LunaReply =>
   p.attribute?.length
-    ? { returnValue: true, names: NAMES, values: [] } // the "not skipped, not hidden" filter matches nothing on some TVs
+    ? { returnValue: true, names: NAMES, values: [] }
     : {
         returnValue: true,
         names: NAMES,
@@ -65,7 +64,6 @@ void test("reads channels in the viewer’s order, falling back to the unfiltere
       ["s3", "BBC ONE HD", "c3"],
     ],
   );
-  // logos are LG's own files on the TV; any other path is dropped
   assert.deepEqual(
     t.channels().map((c) => c.logo),
     ["/mnt/lg/cmn_data/channel_logo/minor_logo_img/bbc1_h133x100.png", "", ""],
@@ -160,7 +158,6 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
   const t = createTuner({ luna, now: () => T0 });
   await t.ensureChannels();
   await t.ensureNowNext();
-  // the same start in both: LG's service wins; each source adds what the other lacks
   assert.deepEqual(
     t.programmes("s1").map((p) => p.title),
     ["News (online)", "Film", "Tomorrow"],
@@ -176,7 +173,6 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
   assert.equal(t.scheduleState("s1"), "loaded");
   const ask = calls.find((c) => c.uri.endsWith("/getEventList"))?.payload;
   assert.deepEqual(ask?.channelId, ["c1"]);
-  // the range is in local time: widened so any time zone's local "now" falls inside it
   assert.ok(parseTime(ask?.localStartTime) <= T0 / 1000 - 2 * 3600 - 14 * 3600);
   assert.ok(parseTime(ask?.localEndTime) >= T0 / 1000 + 72 * 3600 + 14 * 3600);
 });
@@ -203,7 +199,7 @@ void test("a source failing while the other has nothing is a failure: old data s
     "/getChannelList": channelList,
     "/getCurrentNextEventList": () => ({ returnValue: false, errorText: "no network yet" }),
     "/getEventList": () => ({ returnValue: false, errorText: "no network yet" }),
-    "/find": () => ({ returnValue: true, results: [] }), // the aerial hasn't filled epgdb yet
+    "/find": () => ({ returnValue: true, results: [] }),
   });
   const t = createTuner({ luna, now: () => now });
   t.hydrate({
@@ -388,7 +384,7 @@ void test("a snapshot is used while fresh, refreshed when stale or from a clock 
   snap.channels[1] = {
     ...snap.channels[1],
     logo: "file:///mnt/lg/cmn_data/channel_logo/major_logo_img/old.png",
-  }; // an older build's form
+  };
   const before = calls.length;
 
   const t = createTuner({ luna, now: () => now });
@@ -403,7 +399,7 @@ void test("a snapshot is used while fresh, refreshed when stale or from a clock 
   );
   assert.deepEqual(t.programmes("s2"), []);
 
-  now = T0 - 3600 * 1000; // the TV's clock is behind the snapshot
+  now = T0 - 3600 * 1000;
   await t.ensureNowNext();
-  assert.equal(calls.length, before + 2); // both sources
+  assert.equal(calls.length, before + 2);
 });

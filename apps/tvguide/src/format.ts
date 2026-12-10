@@ -1,5 +1,3 @@
-// Times and dates as the guide shows them (the TV's local time, 24-hour).
-
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n: number) => (n < 10 ? "0" : "") + n;
@@ -14,7 +12,6 @@ const dayNumber = (s: number) => {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; // the local date, free of DST offsets
 };
 
-/** "Today", "Tomorrow" or "Thu 10 Dec". */
 export function day(s: number, nowS: number): string {
   const diff = dayNumber(s) - dayNumber(nowS);
   if (diff === 0) {
@@ -36,7 +33,6 @@ export function duration(sec: number): string {
   return h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
 
-/** "On now · 25 min left", "Starts in 40 min", "Tomorrow 20:00", "Ended". */
 export function status(start: number, end: number, nowS: number): string {
   if (end <= nowS) {
     return "Ended";

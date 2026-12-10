@@ -1,5 +1,3 @@
-// webOS remote key codes (keydown.keyCode). The arrows, OK and digits are the browser's own codes.
-
 export const KEY = {
   LEFT: 37,
   UP: 38,
@@ -15,7 +13,6 @@ export const KEY = {
   YELLOW: 405,
 } as const;
 
-/** 0-9 from the number row or the remote's digits, or -1. */
 export function digit(code: number): number {
   if (code >= 48 && code <= 57) {
     return code - 48;

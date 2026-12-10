@@ -1,21 +1,3 @@
-// Channels and programmes of the TV's own tuner, read from the services LG's own guide uses.
-// Ported from CleanYourTV's tuner add-on (addons/catalog/tuner/tuner.js, MIT); the way of asking is from Tech-Dex
-// (CleanYourTV pull request 144). See THIRD_PARTY_NOTICES.md.
-//
-//   channels    luna://com.webos.service.iepg/getChannelList (channelMode ["Tuner"]). The reply is rows (values) plus the
-//               column of each field (names), so columns are looked up, never assumed.
-//   programmes  from two sources, merged:
-//               - LG's guide service, as LG's own guide reads it: luna://com.webos.service.iepg/getCurrentNextEventList
-//                 (now and next, every channel in one call) and getEventList (one channel's schedule). It combines LG's
-//                 online listings with broadcast data, so it's complete straight after the TV starts, but online data
-//                 only reaches some 12 hours ahead. Asked by LG channelId, with the range in the TV's local time.
-//               - The broadcast database, luna://com.webos.epgdb/find, kinds ...programPF:4 (now and next) and
-//                 ...programSCH:4 (schedules, which can run days ahead once the aerial has filled them). It returns at
-//                 most 500 rows a call (more with the `next` page key) and selects by signalChannelId only.
-//               Both only answer com.webos.service.iepg. Schedules are read per channel, when that channel is on screen,
-//               and kept for half an hour. Either source may fail or be empty; only both failing is an error.
-// Channels and programmes are joined by signalChannelId. Times are seconds since 1970 (UTC).
-
 import { IEPG, isLogoPath, NotWebOSError, RootUnavailableError } from "./bridge.ts";
 import type { Luna, LunaPayload, LunaReply } from "./bridge.ts";
 import type { ChannelAttribute, EpgdbQuery, RawProgramme } from "./luna.ts";
@@ -24,20 +6,20 @@ const KIND = "com.webos.service.legacybroadcast.";
 const PAGE = 500; // epgdb refuses a larger limit
 const MAX_PAGES = 12;
 export const FRESH_MS = 30 * 60 * 1000;
-const RETRY_MS = 60 * 1000; // a refusing service isn't asked again on every key press
-const BEFORE_S = 2 * 3600; // programmes that ended more than 2 hours ago are dropped
+const RETRY_MS = 60 * 1000;
+const BEFORE_S = 2 * 3600;
 const AFTER_S = 72 * 3600;
 const DESCRIPTION_MAX = 600;
-const ZONE_S = 14 * 3600; // iepg takes local times: a range widened by the largest UTC offset covers any time zone
+const ZONE_S = 14 * 3600; // iepg takes local times: widen by max UTC offset to cover any time zone
 
 export interface Channel {
-  id: string; // signalChannelId: what programmes are joined by
-  cid: string; // LG's channelId: what tunes it
-  n: string; // the number as LG shows it
+  id: string;
+  cid: string;
+  n: string;
   major: number;
   minor: number;
   name: string;
-  logo: string; // the path of the logo LG keeps on the TV (read with readLogos), or ''
+  logo: string;
 }
 
 export interface Programme {
@@ -61,7 +43,6 @@ export interface Snapshot {
   pfAt: number;
 }
 
-/** "2026,11,03,08,30,00" (the TV's own format) -> seconds since 1970, or 0. */
 export function parseTime(s: unknown): number {
   const m = /^(\d{4}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2}),(\d{1,2})$/.exec(String(s || ""));
   return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000) : 0;
@@ -82,7 +63,6 @@ function col(
   return idx === undefined ? undefined : row[idx];
 }
 
-/** A getChannelList reply -> channels in the order the viewer sees (major, minor, then name). */
 export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
   if (!r || !Array.isArray(r.values) || !r.names || typeof r.names !== "object") {
     return [];
@@ -122,7 +102,6 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
   return out;
 }
 
-/** One epgdb row -> a programme, or null (no title, no or backwards times, or outside from..to). */
 export function parseProgramme(p: RawProgramme, from: number, to: number): Programme | null {
   const start = parseTime(p.startTime);
   const end = parseTime(p.endTime);
@@ -138,7 +117,6 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
   };
 }
 
-/** Seconds since 1970 -> "YYYY,MM,DD,hh,mm,ss" in UTC, the TV's own format. */
 export function formatTime(s: number): string {
   const d = new Date(s * 1000);
   return [
@@ -151,12 +129,10 @@ export function formatTime(s: number): string {
   ].join(",");
 }
 
-/** Lists from sources in order of preference -> one list by start. A programme that a preferred source already has,
- *  at the same start or mostly overlapping (sources can disagree by a minute or two), is left out. */
 export function merge(lists: Array<Array<Programme>>): Array<Programme> {
   const out: Array<Programme> = [];
   lists.forEach((l) => {
-    const kept = out.length; // compare with what earlier sources gave, not with this source's own neighbours
+    const kept = out.length;
     for (const x of l) {
       let dup = false;
       for (let i = 0; i < kept && !dup; i++) {
@@ -164,7 +140,6 @@ export function merge(lists: Array<Array<Programme>>): Array<Programme> {
         const overlap = Math.min(x.end, y.end) - Math.max(x.start, y.start);
         dup = x.start === y.start || overlap * 2 > x.end - x.start;
       }
-      // within one source, the same start twice is one programme
       for (let i = kept; i < out.length && !dup; i++) {
         dup = out[i].start === x.start;
       }
@@ -207,9 +182,6 @@ function settleRows(
   );
 }
 
-/** Both sources at once (LG's service, then epgdb; LG's is null when it can't be asked): each one's rows.
- *  A failure counts only if nothing else came back, so a source still loading after the TV starts doesn't leave
- *  half an hour of empty listings: the old data stays and the read is retried after a minute. */
 async function both(
   online: Promise<Array<RawProgramme>> | null,
   broadcast: Promise<Array<RawProgramme>>,
@@ -217,7 +189,6 @@ async function both(
   const [x, y] = await Promise.all([online ? settleRows(online) : null, settleRows(broadcast)]);
   const errors = [x && x.error, y.error].filter(Boolean);
   if (errors.length && !(x && x.rows.length) && !y.rows.length) {
-    // the most telling error: no TV, then no root, then whatever the service said
     throw (
       errors.filter((e) => e instanceof NotWebOSError)[0] ||
       errors.filter((e) => e instanceof RootUnavailableError)[0] ||
@@ -244,7 +215,6 @@ function validList(l: unknown): l is Array<Programme> {
   return Array.isArray(l) && l.every(isProgramme);
 }
 
-/** One cached read: its value, when it last succeeded (0: never), and when it may be read again. */
 interface Cached<T> {
   value: T;
   at: number;
@@ -262,9 +232,7 @@ export interface Tuner {
   ensureChannels(): Promise<void>;
   ensureNowNext(): Promise<void>;
   ensureSchedule(id: string): Promise<void>;
-  /** Whether the schedule should be (re)read now: never read, or stale, and not being read. */
   scheduleDue(id: string): boolean;
-  /** loaded: read at least once; failed: never read successfully and the last try failed; pending: not read yet. */
   scheduleState(id: string): ScheduleState;
   channels(): Array<Channel>;
   programmes(id: string): Array<Programme>;
@@ -280,7 +248,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   const pf = cached<Record<string, Array<Programme>>>({});
   const sched: Record<string, Cached<Array<Programme>>> = {};
 
-  // fresh: read successfully less than FRESH_MS ago, or failed less than RETRY_MS ago (a clock that went back is stale)
   const fresh = (c: Cached<unknown>) => c.at <= now() && now() < c.until;
   function load<T>(c: Cached<T>, read: () => Promise<T>): Promise<void> {
     if (c.busy) {
@@ -298,7 +265,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
           c.error = null;
         },
         (error: unknown) => {
-          // the old value stays; asked again in a minute, not on every key press
           c.error = classify(error);
           c.until = now() + RETRY_MS;
         },
@@ -316,7 +282,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     return { from: t - BEFORE_S, to: t + AFTER_S };
   };
 
-  // every row of a query, page by page (the page key goes back in the query)
   async function rows(query: EpgdbQuery): Promise<Array<RawProgramme>> {
     const all: Array<RawProgramme> = [];
     let page = "";
@@ -365,7 +330,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       }
       return r;
     };
-    // the filter LG's guide uses: not skipped, not hidden; everything if that leaves nothing
     let list = parseChannels(
       await get([
         { filterType: "skipped", value: false },
@@ -383,7 +347,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
 
   const ensureChannels = () => load(channels, loadChannels);
 
-  // an iepg event list (its programmes carry their own signalChannelId)
   async function events(
     method: "getCurrentNextEventList" | "getEventList",
     payload: LunaPayload,
@@ -398,7 +361,6 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     return Array.isArray(r.programList) ? r.programList : [];
   }
 
-  // now and next for every channel: iepg in one call, epgdb in one or two
   const ensureNowNext = () =>
     load(pf, async () => {
       const w = range();
@@ -422,11 +384,10 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       const by: Record<string, Array<Programme>> = {};
       for (const id of Object.keys(lists)) {
         by[id] = merge(lists[id]);
-      } // LG's service first: it wins on the same start
+      }
       return by;
     });
 
-  // the schedule of one channel
   function ensureSchedule(id: string): Promise<void> {
     const ch = channels.value.filter((c) => c.id === id)[0];
     if (!ch) {
@@ -483,10 +444,8 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   }
 
   return {
-    // a snapshot counts as read at its own times, so it's refreshed once those are stale
     hydrate(s) {
       if (Array.isArray(s.channels) && s.channels.length) {
-        // a logo the reader won't accept (or none, from an older snapshot) shows the name
         // Object.assign, not spread: esbuild's spread helper needs Object.getOwnPropertyDescriptors (Chrome 54+)
         channels.value = s.channels.map((c) =>
           Object.assign({}, c, {

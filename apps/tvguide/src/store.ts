@@ -1,9 +1,6 @@
-// What the guide keeps between launches, so it opens with the last known channels and now/next at once.
-// localStorage only: it lives in the app's own sandbox and goes with the app on uninstall.
-
 import type { Snapshot } from "@tvguide/tuner";
 
-const KEY = "tvguide-snapshot-v4"; // v4: now/next from LG's guide service too
+const KEY = "tvguide-snapshot-v4";
 const OLD_KEYS = ["tvguide-snapshot-v1", "tvguide-snapshot-v2", "tvguide-snapshot-v3"];
 const LAST = "tvguide-last-channel";
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
@@ -19,7 +16,7 @@ function set(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // storage refused or full: the next launch just starts cold
+    // ignore storage errors
   }
 }
 
@@ -47,9 +44,10 @@ export function saveSnapshot(s: Snapshot): void {
     return;
   }
   try {
-    OLD_KEYS.forEach((k) => localStorage.removeItem(k)); // first, so they don't take the room the new one needs
+    // Remove old keys first so they don't take storage space needed by the new snapshot.
+    OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   } catch {
-    // nothing to tidy
+    // ignore storage errors
   }
   set(KEY, JSON.stringify(s));
 }

@@ -1,7 +1,3 @@
-// The guide screen: a grid of channels (down) and time (across), a details panel for the focused programme, and the
-// remote keys. Only the rows on screen exist in the DOM, and each change redraws them from the data (about 10 rows, a
-// few dozen elements), which keeps focus and data in step without per-element bookkeeping.
-
 import { readLogos } from "@tvguide/tuner";
 import type { Channel, Tuner, TunerError } from "@tvguide/tuner";
 
@@ -24,16 +20,15 @@ const ROWS = 9;
 const ROW_H = 80;
 const CH_W = 320;
 const TL_W = 1496;
-const PPS = TL_W / SPAN; // pixels per second
+const PPS = TL_W / SPAN;
 const TICK_MS = 30 * 1000;
 const DIGIT_MS = 1500;
 const SCHEDULE_DELAY_MS = 250;
 const SCHEDULE_PARALLEL = 2;
 const CLOSE_FALLBACK_MS = 3000;
-const NOW_TAG_W = 96; // the width of the current-time tag on the ruler
+const NOW_TAG_W = 96;
 
 const nowS = () => Math.floor(Date.now() / 1000);
-// a gap says why it's empty: the schedule is still loading, couldn't be read, or has nothing there
 const GAP_LABEL = { loaded: "No information", failed: "Couldn’t load", pending: "Loading…" };
 const GAP_TEXT = {
   loaded: "The TV has no guide data for this time.",
@@ -120,12 +115,11 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   let inFlight = 0;
   let busy = false;
   let tuning = false;
-  // logo path -> blob: URL, or false when the TV has no such file (then the name shows); kept while the app runs
   const logos: Record<string, string | false> = {};
   let logosBusy = false;
-  let logosRetryAt = 0; // after a failed read, asked again a minute later rather than given up on
+  let logosRetryAt = 0;
   const snapKey = () => tuner.snapshot().channelsAt + ":" + tuner.snapshot().pfAt;
-  let savedKey = snapKey(); // what's in storage already (the hydrated snapshot)
+  let savedKey = snapKey();
 
   const channels = () => tuner.channels();
   const cellsOf = (c: Channel, t: number) => {
@@ -140,15 +134,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const cells = cellsOf(c, t);
     return { c, cell: cells[indexAt(cells, view.anchor)] };
   };
-  // when a half hour has passed, the window and the cells (which start at the current half hour) move on together
   function catchUp(t: number) {
     const min = windowBounds(t).min;
     if (view.ws < min) {
       view = { ws: min, anchor: Math.max(view.anchor, t) };
     }
   }
-
-  // ---- drawing ----
 
   function render() {
     if (mode !== "guide") {
@@ -170,7 +161,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         '" style="top:' +
         (r - top) * ROW_H +
         'px">';
-      // LG's logo in place of the name, as LG's guide does: an empty box while it loads, the name if there's none
       const logo = c.logo ? logos[c.logo] : false;
       const label = logo
         ? '<img class="logo" src="' + logo + '" alt="">'
@@ -205,7 +195,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
           x.p && width > 160
             ? '<span class="time">' + clock(x.start) + "–" + clock(x.end) + "</span>"
             : "";
-        // the part already shown is shaded, so the now line alone marks the time
         const elapsed =
           x.p && x.start <= t && x.end > t
             ? '<i class="elapsed" style="width:' +
@@ -242,7 +231,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const showNow = t >= ws && t < we;
     let ruler = '<span class="day">' + day(Math.max(ws, view.anchor), t) + "</span>";
     for (let s = ws; s < we; s += HALF_HOUR) {
-      // a half-hour mark under the current-time tag is left out
       if (showNow && x(s) > x(t) - NOW_TAG_W && x(s) < x(t) + NOW_TAG_W) {
         continue;
       }
@@ -259,7 +247,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     loadLogos();
   }
 
-  /** Reads the logos for the screen above, this one and the next and the next in one root call (LG's files can't be loaded by the page itself). */
+  // LG's logo files live under /mnt/lg and can't be loaded by the page itself.
   function loadLogos() {
     if (logosBusy || Date.now() < logosRetryAt || document.hidden || mode !== "guide") {
       return;
@@ -288,7 +276,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         done();
       },
       () => {
-        logosRetryAt = Date.now() + 60 * 1000; // left unread: the boxes stay empty until the retry
+        logosRetryAt = Date.now() + 60 * 1000;
         done();
       },
     );
@@ -380,9 +368,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     toastTimer = window.setTimeout(() => (els.toast.hidden = true), ms);
   }
 
-  // ---- data ----
-
-  /** Bring channels and now/next up to date (each is a no-op while fresh). */
   async function refresh() {
     if (busy) {
       return;
@@ -414,7 +399,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
   function enterGuide() {
     if (mode === "guide") {
-      focusRow(row); // the list may have changed
+      focusRow(row);
       return render();
     }
     mode = "guide";
@@ -425,7 +410,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     render();
   }
 
-  // schedules of the rows on screen, a moment after focus settles, a couple at a time
   function queueSchedules() {
     clearTimeout(scheduleTimer);
     scheduleTimer = window.setTimeout(pump, SCHEDULE_DELAY_MS);
@@ -435,7 +419,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return;
     }
     const list = channels();
-    // the focused row first, then the rest of the screen
     const order = [row];
     for (let r = top; r < Math.min(list.length, top + ROWS); r++) {
       if (r !== row) {
@@ -453,12 +436,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       inFlight++;
       void tuner.ensureSchedule(c.id).then(() => {
         inFlight--;
-        render(); // also pumps the next ones
+        render();
       });
     }
   }
-
-  // ---- focus ----
 
   function focusRow(r: number) {
     const n = channels().length;
@@ -603,9 +584,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     render();
   }
 
-  // ---- time ----
-
-  // the error screen waits for OK rather than retrying on its own
   function onTick() {
     if (mode !== "guide") {
       return;
@@ -633,14 +611,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       onTick();
     }
   });
-  // opened again while running (from Hearth, or the Guide button): back to the present
   document.addEventListener("webOSRelaunch", () => {
     view = atNow(nowS());
     onTick();
   });
 
   return {
-    /** Show what's known at once (a snapshot), then bring it up to date. */
     start() {
       if (channels().length) {
         enterGuide();

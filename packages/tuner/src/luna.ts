@@ -1,5 +1,3 @@
-// One-shot Luna (LS2) calls through the PalmServiceBridge that webOS injects into every web app.
-
 export interface RawProgramme {
   signalChannelId?: string;
   programName?: string;
@@ -89,7 +87,6 @@ function isLunaReply(value: unknown): value is LunaReply {
   return typeof value === "object" && value !== null;
 }
 
-/** Resolves with the reply as given (including `returnValue: false`); rejects on a missing bridge, bad JSON or timeout. */
 export function lunaCall(uri: string, params: LunaPayload, timeoutMs: number): Promise<LunaReply> {
   return new Promise((resolve, reject) => {
     const Bridge = window.PalmServiceBridge;
@@ -111,7 +108,7 @@ export function lunaCall(uri: string, params: LunaPayload, timeoutMs: number): P
           bridge.cancel();
         }
       } catch {
-        // already finished
+        // ignore if already finished
       }
       fn();
     };

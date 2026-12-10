@@ -1,6 +1,4 @@
-/* A printed listings page on a dark screen: warm paper ink on near-black, hairline rules instead of boxes, and one
-   signal colour for what's on air. Golos Text for words, IBM Plex Mono for times and channel numbers.
-   Drawn for 1920 × 1080 (scaled by main.ts). No grid layout or flex gap: Chromium 53 (webOS 4) lacks both. */
+/* No grid layout or flex gap: Chromium 53 (webOS 4) lacks both. */
 @import "./fonts.css";
 
 :root {
@@ -40,7 +38,6 @@ body {
   background: var(--bg);
 }
 
-/* details: the focused programme, set like the head of a listing */
 .details {
   position: absolute;
   left: 48px;
@@ -116,7 +113,6 @@ body {
   color: var(--faint) !important;
 }
 
-/* ruler: half hours in mono, the current time tagged in the signal colour */
 .ruler {
   position: absolute;
   left: 48px;
@@ -155,7 +151,6 @@ body {
   line-height: 30px;
 }
 
-/* grid: rows ruled like a listings column */
 .grid {
   position: absolute;
   left: 48px;
@@ -279,7 +274,6 @@ body {
 .cell.focus.gap .title {
   color: #5a564e;
 }
-/* the ruler tag carries the time; the line carries it down the rows, quietly enough to read titles through */
 .now {
   position: absolute;
   top: 0;
@@ -333,7 +327,6 @@ body {
   color: var(--ink-2);
 }
 
-/* full-screen states read like a notice in the listing, not a dialog */
 .message {
   position: absolute;
   left: 48px;
