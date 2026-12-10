@@ -160,3 +160,46 @@ export async function readLogos(paths: Array<string>): Promise<LogoMap> {
   }
   return parseLogos(typeof r.stdoutString === "string" ? r.stdoutString : "", paths);
 }
+
+// Live TV records the channel it last tuned here on every change, and keeps it while Live TV is closed.
+const LAST_CHANNEL_COMMAND = "cat /mnt/lg/cmn_data/lastchannel.json";
+
+export interface WatchedChannel {
+  physical: number;
+  major: number;
+  minor: number;
+}
+
+export function parseLastChannel(out: string): WatchedChannel | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(out);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const r = raw as { lastPhysicalNum?: unknown; lastMajorNum?: unknown; lastMinorNum?: unknown };
+  const { lastPhysicalNum: physical, lastMajorNum: major, lastMinorNum: minor } = r;
+  if (typeof physical !== "number" || typeof major !== "number" || typeof minor !== "number") {
+    return null;
+  }
+  return major > 0 ? { physical, major, minor } : null;
+}
+
+/** The channel Live TV last showed, or null when it can't be read. */
+export async function readWatchedChannel(): Promise<WatchedChannel | null> {
+  if (transport || !hasBridge()) {
+    return null;
+  }
+  try {
+    const r = await lunaCall(EXEC, { command: LAST_CHANNEL_COMMAND }, 5000);
+    if (r.returnValue === false) {
+      return null;
+    }
+    return parseLastChannel(typeof r.stdoutString === "string" ? r.stdoutString : "");
+  } catch {
+    return null;
+  }
+}

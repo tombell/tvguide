@@ -74,8 +74,9 @@ HTML string (a few dozen elements), so there's no per-element state to keep in s
 
 ## Lifecycle
 
-- **Start:** draw the snapshot if there is one, otherwise "Loading channels…". Then refresh. Focus starts on the last
-  channel tuned.
+- **Start:** draw the snapshot if there is one, otherwise "Loading channels…". Then refresh. Focus starts on the channel
+  Live TV is on (read from `lastchannel.json`, see [lg-services.md](lg-services.md#current-channel)), or else the
+  last channel tuned from the guide. A key press before that reply arrives keeps focus where the viewer put it.
 - **Errors with no channels:** a full-screen message for each case (not webOS, no root, no channels, service not
   answering). OK retries. The screen doesn't retry on its own.
 - **Errors with channels:** the guide stays usable, and the footer says programme data is unavailable.
@@ -86,4 +87,4 @@ HTML string (a few dozen elements), so there's no per-element state to keep in s
 - **`visibilitychange`:** when hidden, stop the interval and schedule loading. Catch up when shown again.
 - **`webOSRelaunch`** (opened again while running, from Hearth or the Guide button; needs `handlesRelaunch` in
   `appinfo.json`): bring the window forward with `activate()` (webOS leaves that to the app), stay open if a tune
-  was about to close the guide, and go back to now.
+  was about to close the guide, go back to now, and focus the channel Live TV is on again.

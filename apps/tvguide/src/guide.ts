@@ -1,5 +1,5 @@
-import { readLogos } from "@tvguide/tuner";
-import type { Channel, Tuner, TunerError } from "@tvguide/tuner";
+import { findWatched, readLogos, readWatchedChannel } from "@tvguide/tuner";
+import type { Channel, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
 import { clock, day, duration, escapeHtml, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
@@ -418,10 +418,38 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     mode = "guide";
     els.message.hidden = true;
-    const last = lastChannel();
-    const i = last ? channels().findIndex((c) => c.id === last) : -1;
-    focusRow(i >= 0 ? i : 0);
+    jumpTo(openingRow());
     render();
+  }
+
+  // Open on the channel Live TV is showing, else the one last chosen here.
+  let watched: WatchedChannel | null = null;
+  let moves = 0;
+  let watchedRequest = 0;
+  function openingRow(): number {
+    const list = channels();
+    const w = watched ? findWatched(list, watched) : -1;
+    if (w >= 0) {
+      return w;
+    }
+    const last = lastChannel();
+    return Math.max(0, last ? list.findIndex((c) => c.id === last) : 0);
+  }
+  function followWatched() {
+    const request = ++watchedRequest;
+    const movesBefore = moves;
+    void readWatchedChannel().then((w) => {
+      if (request !== watchedRequest) {
+        return;
+      }
+      watched = w;
+      // a slow reply must not pull focus away from where the viewer has already moved
+      const i = w && mode === "guide" && moves === movesBefore ? findWatched(channels(), w) : -1;
+      if (i >= 0) {
+        jumpTo(i);
+        render();
+      }
+    });
   }
 
   function queueSchedules() {
@@ -466,6 +494,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     top = Math.max(0, Math.min(top, Math.max(0, n - ROWS)));
   }
+  function jumpTo(r: number) {
+    focusRow(r);
+    top = Math.max(0, Math.min(row, channels().length - ROWS));
+  }
 
   function cancelDigits() {
     clearTimeout(digitTimer);
@@ -482,8 +514,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (i < 0) {
       return toast("No channel " + want);
     }
-    focusRow(i);
-    top = Math.max(0, Math.min(i, channels().length - ROWS));
+    moves++;
+    jumpTo(i);
     render();
   }
 
@@ -520,6 +552,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (mode === "error") {
       mode = "loading";
       showMessage("Loading channels…", "", "");
+      followWatched();
       void refresh();
     } else if (mode === "guide") {
       if (digits) {
@@ -595,6 +628,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       default:
         return;
     }
+    moves++;
     e.preventDefault();
     render();
   }
@@ -634,6 +668,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     cancelDigits();
     bringToFront();
     view = atNow(nowS());
+    followWatched();
     onTick();
   });
 
@@ -645,6 +680,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         showMessage("Loading channels…", "", "");
       }
       setActive(true);
+      followWatched();
       void refresh();
     },
   };

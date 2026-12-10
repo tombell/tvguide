@@ -26,14 +26,15 @@ companion service is needed.
 
 - **Allow-list.** Only `iepg/getChannelList`, `iepg/getCurrentNextEventList`, `iepg/getEventList` and `epgdb/find`
   can go this way, and only as `com.webos.service.iepg`. Any other URI or caller throws before a command is built.
-- **Logos.** The one other command prints LG's channel logo files as base64 (the web view can't load
+- **Logos.** One other command prints LG's channel logo files as base64 (the web view can't load
   `/mnt/lg`). It only accepts paths in LG's two logo folders, ending in `.png`.
+- **Current channel.** The last is a fixed `cat /mnt/lg/cmn_data/lastchannel.json`, with no input from the app.
 - **Quoting.** Every argument is single-quoted (`'` becomes `'\''`), so the JSON payload reaches `luna-send` as one
   argument whatever it contains. `test/bridge.test.ts` checks this through a real `/bin/sh` with hostile input.
 - **stdin.** `</dev/null` keeps `luna-send` from waiting on an open stdin, which some firmware does (see CleanYourTV's
   `helper/luna.js`).
-- **No direct exec.** A plain call to the exec service itself is refused, so every root command goes through
-  `lunaSendCommand`.
+- **No direct exec.** A plain call to the exec service itself is refused, so every root command is built in
+  `bridge.ts`: luna calls by `lunaSendCommand`, plus the logo and current-channel commands above.
 - **Timeouts.** `luna-send` waits `wait` ms (15 s for guide data); the exec call itself gets 5 s more.
 
 ## Errors

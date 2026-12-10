@@ -1,5 +1,5 @@
 import { IEPG, isLogoPath, NotWebOSError, RootUnavailableError } from "./bridge.ts";
-import type { Luna, LunaPayload, LunaReply } from "./bridge.ts";
+import type { Luna, LunaPayload, LunaReply, WatchedChannel } from "./bridge.ts";
 import type { ChannelAttribute, EpgdbQuery, RawProgramme } from "./luna.ts";
 
 const KIND = "com.webos.service.legacybroadcast.";
@@ -100,6 +100,19 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
       a.major - b.major || a.minor - b.minor || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
   );
   return out;
+}
+
+/** The row of the channel Live TV is on: its channel ID starts <medium>_<physical>_<major>_<minor>_. */
+export function findWatched(channels: Array<Channel>, w: WatchedChannel): number {
+  const key = "_" + w.physical + "_" + w.major + "_" + w.minor + "_";
+  const exact = channels.findIndex((c) => {
+    const at = c.cid.indexOf("_");
+    return at > 0 && c.cid.slice(at, at + key.length) === key;
+  });
+  if (exact >= 0) {
+    return exact;
+  }
+  return channels.findIndex((c) => c.major === w.major && c.minor === w.minor);
 }
 
 export function parseProgramme(p: RawProgramme, from: number, to: number): Programme | null {

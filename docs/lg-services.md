@@ -106,6 +106,22 @@ reaches only about 12 hours ahead.
 This goes to `applicationManager/launch` as an ordinary app call (no root). Behaviour when Live TV is already open, or
 the TV is on another input, is still to be confirmed on a TV.
 
+## Current channel
+
+Live TV rewrites `/mnt/lg/cmn_data/lastchannel.json` (root-readable only) each time it tunes, and the file outlives
+Live TV closing. The guide reads it through the root bridge:
+
+```json
+{ "lastInputType": 0, "lastPhysicalNum": 34, "lastMajorNum": 4, "lastMinorNum": 4, "lastFrequency": "578000", ... }
+```
+
+`<physical>_<major>_<minor>` is the middle of the iepg `channelId` (`1_34_4_4_8203_8384_9018`), which picks the
+channel even when two transmitters carry the same numbers. Matching on major and minor alone is the fallback.
+
+`luna://com.webos.service.apiadapter/tv/getCurrentChannel` returns the full channel, but only while Live TV's broadcast
+is active. With Hearth or the guide in front it fails with "There is no active broadcast to bind", and its permission
+groups (`system.remote`, `secondscreen.all`) aren't open to a dev app anyway.
+
 ## Not used
 
 - Anything that changes TV state other than tuning.

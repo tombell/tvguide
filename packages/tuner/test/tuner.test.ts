@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { RootUnavailableError } from "../src/bridge.ts";
+import { parseLastChannel, RootUnavailableError } from "../src/bridge.ts";
 import type { Luna, LunaPayload, LunaReply } from "../src/bridge.ts";
-import { createTuner, FRESH_MS, merge, parseTime } from "../src/tuner.ts";
+import type { Channel } from "../src/tuner.ts";
+import { createTuner, findWatched, FRESH_MS, merge, parseTime } from "../src/tuner.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
 const tv = (h: number, m: number) => `2026,12,09,${h},${m},00`;
@@ -402,4 +403,42 @@ void test("a snapshot is used while fresh, refreshed when stale or from a clock 
   now = T0 - 3600 * 1000;
   await t.ensureNowNext();
   assert.equal(calls.length, before + 2);
+});
+
+const ch = (cid: string, major: number, minor: number): Channel => ({
+  id: cid,
+  cid,
+  n: String(major),
+  major,
+  minor,
+  name: cid,
+  logo: "",
+});
+
+void test("Live TV's last channel file finds the channel being watched", () => {
+  // as written by the TV after switching to Channel 4
+  const file =
+    '{"lastInputType":0,"lastTransMedia":1,"lastFrequency":"578000","lastMajorNum":4,"lastMinorNum":4,' +
+    '"last_ts_Id":0,"last_svc_Id":0,"lastPhysicalNum":34,"isARMode":0}';
+  const list = [
+    ch("1_32_1_1_4168_4168_9018", 1, 1),
+    ch("1_22_4_4_1_2_3", 4, 4), // same numbers from another transmitter
+    ch("1_34_4_4_8203_8384_9018", 4, 4),
+  ];
+  const w = parseLastChannel(file);
+  assert.deepEqual(w, { physical: 34, major: 4, minor: 4 });
+  assert.equal(w && findWatched(list, w), 2);
+  assert.equal(
+    findWatched(list, { physical: 99, major: 4, minor: 4 }),
+    1,
+    "falls back to the numbers",
+  );
+  assert.equal(findWatched(list, { physical: 34, major: 7, minor: 7 }), -1);
+  assert.equal(
+    findWatched([ch("1_34_4_40_1_2_3", 4, 40)], { physical: 34, major: 4, minor: 4 }),
+    -1,
+    "4_40 isn't 4_4",
+  );
+  assert.equal(parseLastChannel(""), null);
+  assert.equal(parseLastChannel('{"lastMajorNum":0,"lastMinorNum":0,"lastPhysicalNum":0}'), null);
 });
