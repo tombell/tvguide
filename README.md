@@ -8,6 +8,8 @@ TV Guide is a programme guide for the built-in aerial and cable tuner on rooted 
 
 The webOS app ID is `dev.tombell.tvguide`. Engineering details are in [docs/](docs/README.md).
 
+![TV Guide screenshot](docs/screenshot.png)
+
 ## Layout
 
 - `apps/tvguide` contains the webOS app, including the guide screen, remote key handling, and IPK packaging.
