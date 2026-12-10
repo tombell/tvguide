@@ -204,6 +204,11 @@ body {
   font-size: 24px;
   font-weight: 600;
 }
+.ruler .day .list {
+  margin-left: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
 .ruler .mark {
   position: absolute;
   top: 12px;
@@ -390,6 +395,9 @@ body {
 }
 .k-red {
   background: #e5484d;
+}
+.k-green {
+  background: #46a758;
 }
 .k-yellow {
   background: #f5d90a;

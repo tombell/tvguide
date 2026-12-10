@@ -1,14 +1,23 @@
-import { findWatched, preferHd, readLogos, readWatchedChannel } from "@tvguide/tuner";
+import {
+  findWatched,
+  GROUPS,
+  inGroup,
+  preferHd,
+  readLogos,
+  readWatchedChannel,
+} from "@tvguide/tuner";
 import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
 import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import {
+  favouriteGroup,
   lastChannel,
   loadSavedLogos,
   saveSavedLogos,
   saveSnapshot,
+  setFavouriteGroup,
   setLastChannel,
   setShowAllChannels,
   showAllChannels,
@@ -157,6 +166,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
     '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now' +
+    '<b><span class="k-dot k-green"></span></b><span id="fav-label"></span>' +
     '<b><span class="k-dot k-yellow"></span></b><span id="remind-label">Set reminder</span>' +
     '<b><span class="k-dot k-blue"></span></b><span id="all-label"></span>' +
     "<b>0–9</b>Channel<b>Back</b>Exit" +
@@ -216,19 +226,74 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
   // HD where a channel has both, unless the viewer asked for every channel (the blue key)
   let showAll = showAllChannels();
-  let rowsFor: Array<Channel> | null = null;
+  // one of LG's favourite lists (the green key), or "" for every channel
+  let group = favouriteGroup();
+  let baseFor: Array<Channel> | null = null;
+  let baseAll = showAll;
+  let base: Array<Channel> = [];
+  const baseRows = (): Array<Channel> => {
+    const all = tuner.channels();
+    if (baseFor !== all || baseAll !== showAll) {
+      baseFor = all;
+      baseAll = showAll;
+      base = showAll ? all : preferHd(all);
+    }
+    return base;
+  };
+  let rowsFrom: Array<Channel> | null = null;
+  let rowsGroup = "";
   let rows: Array<Channel> = [];
   const channels = (): Array<Channel> => {
-    const all = tuner.channels();
-    if (showAll) {
-      return all;
+    const b = baseRows();
+    if (!group) {
+      return b;
     }
-    if (rowsFor !== all) {
-      rowsFor = all;
-      rows = preferHd(all);
+    if (rowsFrom !== b || rowsGroup !== group) {
+      rowsFrom = b;
+      rowsGroup = group;
+      rows = inGroup(b, group);
+      // the group was emptied in LG's channel list
+      if (!rows.length && b.length) {
+        setGroup("");
+        return b;
+      }
     }
     return rows;
   };
+  function setGroup(g: string) {
+    group = g;
+    setFavouriteGroup(g);
+  }
+  const groupName = (g: string) => {
+    const found = tuner.groups().filter((x) => x.id === g)[0];
+    return found ? found.name : "Favourites " + (GROUPS.indexOf(g) + 1);
+  };
+  // favourite groups with channels in them, in LG's order
+  const groupsInUse = () => GROUPS.filter((g) => inGroup(baseRows(), g).length > 0);
+  const nextGroup = () => {
+    const used = groupsInUse();
+    return used[used.indexOf(group) + 1] || "";
+  };
+  const favLabel = root.querySelector("#fav-label");
+  const labelFavourites = () => {
+    if (favLabel) {
+      const next = group ? nextGroup() : "";
+      favLabel.textContent = !group ? "Favourites" : next ? groupName(next) : "Every channel";
+    }
+  };
+  function cycleGroup() {
+    if (!groupsInUse().length) {
+      return toast("No favourite channels yet: add some in LG’s channel list", 4000);
+    }
+    const c = channels()[row];
+    const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
+    setGroup(nextGroup());
+    const i = channels().findIndex(
+      (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
+    );
+    jumpTo(Math.max(0, i));
+    toast(group ? groupName(group) : "Every channel", 2000);
+  }
   const allLabel = root.querySelector("#all-label");
   const remindLabel = root.querySelector("#remind-label");
   const labelAll = () => {
@@ -361,7 +426,11 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
     const x = (s: number) => CH_W + 8 + Math.round((s - ws) * PPS);
     const showNow = t >= ws && t < we;
-    let ruler = '<span class="day">' + day(Math.max(ws, view.anchor), t) + "</span>";
+    let ruler =
+      '<span class="day">' +
+      day(Math.max(ws, view.anchor), t) +
+      (group ? '<span class="list">' + escapeHtml(groupName(group)) + "</span>" : "") +
+      "</span>";
     for (let s = ws; s < we; s += HALF_HOUR) {
       if (showNow && x(s) > x(t) - NOW_TAG_W && x(s) < x(t) + NOW_TAG_W) {
         continue;
@@ -374,6 +443,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     els.ruler.innerHTML = ruler;
 
     renderDetails(t);
+    labelFavourites();
     renderStatus();
     queueSchedules();
     loadLogos();
@@ -682,7 +752,13 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return;
     }
     const is = (c: Channel) => c.n === want || String(c.major) === want;
-    const i = channels().findIndex((c) => is(c) || (!!c.sd && is(c.sd)));
+    const find = () => channels().findIndex((c) => is(c) || (!!c.sd && is(c.sd)));
+    let i = find();
+    // a channel outside the favourites shows every channel to reach it
+    if (i < 0 && group && baseRows().some((c) => is(c) || (!!c.sd && is(c.sd)))) {
+      setGroup("");
+      i = find();
+    }
     if (i < 0) {
       return toast("No channel " + want);
     }
@@ -826,6 +902,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         break;
       case KEY.BLUE:
         toggleAll();
+        break;
+      case KEY.GREEN:
+        cycleGroup();
         break;
       case KEY.YELLOW:
         void toggleReminder();

@@ -35,7 +35,11 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
     "channelMode",
     "imgUrl",
     "chanCode",
-    "serviceType"
+    "serviceType",
+    "favoriteGroup",
+    "favoriteIdxA",
+    "…",
+    "favoriteIdxH"
   ],
   "format": 1
 }
@@ -57,6 +61,12 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
   `chanCode` is LG's code for the channel: readable for the BBC (`bbc_one_north_west_1`, `bbc_one_north_west_hd_1`),
   a hash for most others. HD and SD twins pair by name ("ITV1 HD", "ITV1") or by that code with `_hd` removed, since
   "BBC ONE NWstHD" and "BBC ONE N West" don't match by name.
+- `favoriteGroup` lists the favourite groups a channel is in (`["A"]`; LG has eight, `A` to `H`), and
+  `favoriteIdxA` to `favoriteIdxH` give its place in each (from 0; 250 when it isn't in that group).
+  `iepg/getFavoriteGroupList` (private to iepg, so through the root bridge) names them: `channelGroupName` `A` to
+  `H`, `userEditedName` "Favorite 1" until the viewer renames it, `isFavoriteGroup` true. LG's channel list edits
+  groups with `iepg/setChannelFavoriteGroup` `{ "channelId": [...], "favoriteGroup": ["A"] }`, which saved the group
+  but replied `returnValue: false`; the guide only reads them.
 - Order: `majorNumber`, then `minorNumber`, then name. This is CleanYourTV's approach and is meant to match the TV's
   own order (still to be confirmed on Freeview, see [development.md](development.md)).
 

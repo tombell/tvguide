@@ -43,7 +43,31 @@ export interface Channel {
   hd?: boolean;
   /** Set by preferHd: the SD channel this HD one stands in for, whose number it shows. */
   sd?: Channel;
+  /** The favourite groups ("A" to "H") the channel is in, each with its place in the group. */
+  fav?: Favourites;
 }
+
+export interface Favourites {
+  [group: string]: number;
+}
+
+/** One of LG's eight favourite lists, with the name the viewer gave it ("Favorite 1" until renamed). */
+export interface FavouriteGroup {
+  id: string;
+  name: string;
+}
+
+export const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const GROUP_PLACE = [
+  "favoriteIdxA",
+  "favoriteIdxB",
+  "favoriteIdxC",
+  "favoriteIdxD",
+  "favoriteIdxE",
+  "favoriteIdxF",
+  "favoriteIdxG",
+  "favoriteIdxH",
+] as const;
 
 export interface Programme {
   start: number;
@@ -74,6 +98,7 @@ export interface TunerError {
 export interface Snapshot {
   channels: Array<Channel>;
   channelsAt: number;
+  groups?: Array<FavouriteGroup>;
   pf: Record<string, Array<Programme>>;
   pfAt: number;
 }
@@ -91,10 +116,9 @@ function two(n: number): string {
   return (n < 10 ? "0" : "") + n;
 }
 
-function col(
-  row: Array<string | number | boolean | null>,
-  idx: number | undefined,
-): string | number | boolean | null | undefined {
+type Cell = string | number | boolean | null | Array<string>;
+
+function col(row: Array<Cell>, idx: number | undefined): Cell | undefined {
   return idx === undefined ? undefined : row[idx];
 }
 
@@ -120,7 +144,7 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
     }
     seen.add(id);
     const imgUrl = String(col(row, c.imgUrl) || "");
-    out.push({
+    const ch: Channel = {
       id,
       cid: String(col(row, c.channelId) || ""),
       n: String(col(row, c.channelNumber) || ""),
@@ -130,13 +154,50 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
       logo: isLogoPath(imgUrl) ? imgUrl : "",
       code: String(col(row, c.chanCode) || ""),
       hd: num(col(row, c.serviceType)) === HD_SERVICE,
-    });
+    };
+    const groups = col(row, c.favoriteGroup);
+    if (Array.isArray(groups)) {
+      const fav: Favourites = {};
+      GROUPS.forEach((g, i) => {
+        if (groups.indexOf(g) >= 0) {
+          fav[g] = num(col(row, c[GROUP_PLACE[i]]));
+        }
+      });
+      if (Object.keys(fav).length) {
+        ch.fav = fav;
+      }
+    }
+    out.push(ch);
   }
   out.sort(
     (a, b) =>
       a.major - b.major || a.minor - b.minor || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
   );
   return out;
+}
+
+export function parseGroups(r: LunaReply | null | undefined): Array<FavouriteGroup> {
+  const out: Array<FavouriteGroup> = [];
+  for (const g of r && Array.isArray(r.channelGroupList) ? r.channelGroupList : []) {
+    const id = String((g && g.channelGroupName) || "");
+    if (g && g.isFavoriteGroup && GROUPS.indexOf(id) >= 0) {
+      out.push({ id, name: String(g.userEditedName || id) });
+    }
+  }
+  return out;
+}
+
+/** The channels in a favourite group, in the group's order; an HD row counts if its SD twin is in the group. */
+export function inGroup(channels: Array<Channel>, group: string): Array<Channel> {
+  const placed: Array<{ c: Channel; at: number }> = [];
+  for (const c of channels) {
+    const fav =
+      c.fav && group in c.fav ? c.fav : c.sd && c.sd.fav && group in c.sd.fav ? c.sd.fav : null;
+    if (fav) {
+      placed.push({ c, at: fav[group] });
+    }
+  }
+  return placed.sort((a, b) => a.at - b.at).map((x) => x.c);
 }
 
 const sameName = (s: string) => s.toLowerCase().replace(/\s*hd$/, "");
@@ -416,6 +477,8 @@ export interface Tuner {
   hydrate(s: Snapshot): void;
   snapshot(): Snapshot;
   ensureChannels(): Promise<void>;
+  /** LG's favourite lists, read with the channels. */
+  groups(): Array<FavouriteGroup>;
   ensureNowNext(): Promise<void>;
   ensureSchedule(id: string): Promise<void>;
   scheduleDue(id: string): boolean;
@@ -437,6 +500,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   const luna = opts.luna;
   const now = opts.now || (() => Date.now());
   const channels = cached<Array<Channel>>([]);
+  const groups = cached<Array<FavouriteGroup>>([]);
   const pf = cached<Record<string, Array<Programme>>>({});
   const sched: Record<string, Cached<Array<Programme>>> = {};
 
@@ -508,6 +572,8 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       "imgUrl",
       "chanCode",
       "serviceType",
+      "favoriteGroup",
+      ...GROUP_PLACE,
     ];
     const get = async (attribute: Array<ChannelAttribute>) => {
       const r = await ask("luna://com.webos.service.iepg/getChannelList", {
@@ -539,7 +605,11 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     return list;
   }
 
-  const ensureChannels = () => load(channels, loadChannels);
+  const loadGroups = async () =>
+    parseGroups(await ask("luna://com.webos.service.iepg/getFavoriteGroupList", {}));
+  // a channel list read again also re-reads favourites the viewer edited in LG's channel list
+  const ensureChannels = () =>
+    Promise.all([load(channels, loadChannels), load(groups, loadGroups)]).then(() => undefined);
 
   async function events(
     method: "getCurrentNextEventList" | "getEventList",
@@ -716,6 +786,13 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
         channels.at = s.channelsAt || 0;
         channels.until = channels.at + FRESH_MS;
       }
+      if (Array.isArray(s.groups)) {
+        groups.value = s.groups.filter(
+          (g) => g && GROUPS.indexOf(g.id) >= 0 && typeof g.name === "string",
+        );
+        groups.at = s.channelsAt || 0;
+        groups.until = groups.at + FRESH_MS;
+      }
       if (s.pf && typeof s.pf === "object") {
         const by: Record<string, Array<Programme>> = {};
         for (const id of Object.keys(s.pf)) {
@@ -731,10 +808,12 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     snapshot: () => ({
       channels: channels.value,
       channelsAt: channels.at,
+      groups: groups.value,
       pf: pf.value,
       pfAt: pf.at,
     }),
     ensureChannels,
+    groups: () => groups.value,
     ensureNowNext,
     ensureSchedule,
     scheduleDue: (id) => !sched[id] || (!sched[id].busy && !fresh(sched[id])),

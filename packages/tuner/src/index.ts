@@ -3,7 +3,10 @@ export type { WatchedChannel } from "./bridge.ts";
 export {
   createTuner,
   findWatched,
+  GROUPS,
+  inGroup,
   preferHd,
+  type FavouriteGroup,
   type Channel,
   type Programme,
   type ScheduleState,

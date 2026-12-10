@@ -40,6 +40,22 @@ export interface ChannelListNames {
   imgUrl?: number;
   chanCode?: number;
   serviceType?: number;
+  favoriteGroup?: number;
+  favoriteIdxA?: number;
+  favoriteIdxB?: number;
+  favoriteIdxC?: number;
+  favoriteIdxD?: number;
+  favoriteIdxE?: number;
+  favoriteIdxF?: number;
+  favoriteIdxG?: number;
+  favoriteIdxH?: number;
+}
+
+/** A channel group from getFavoriteGroupList: "All", or favourites "A" to "H". */
+export interface RawGroup {
+  channelGroupName?: string;
+  userEditedName?: string;
+  isFavoriteGroup?: boolean;
 }
 
 export interface LunaReply {
@@ -49,7 +65,8 @@ export interface LunaReply {
   stdoutString?: string;
   stderrString?: string;
   names?: ChannelListNames;
-  values?: Array<Array<string | number | boolean | null>>;
+  values?: Array<Array<string | number | boolean | null | Array<string>>>;
+  channelGroupList?: Array<RawGroup>;
   results?: Array<RawProgramme & RawReservation>;
   scheduleId?: string;
   programList?: Array<RawProgramme>;

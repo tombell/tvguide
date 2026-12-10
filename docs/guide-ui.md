@@ -9,7 +9,7 @@ Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `ap
 | Area                                                                                                                                                                             | Top  | Height |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
 | Details panel: channel, day and time, status, progress, reminder, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 picture | 36   | 200    |
-| Time ruler (half hours) and the day being shown                                                                                                                                  | 252  | 44     |
+| Time ruler (half hours), the day and the favourite list being shown                                                                                                              | 252  | 44     |
 | Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                           | 300  | 720    |
 | Footer: key legend, status (updating / data unavailable)                                                                                                                         | 1030 | 36     |
 
@@ -57,7 +57,11 @@ roughly the same time across channels.
   the programme starts the TV offers to switch to it. Only programmes from LG's online listings (about 16 hours ahead)
   can have one; a programme that has started can't. A bell marks reminded programmes in their cell and the details
   panel, including reminders set in LG's guide. The footer reads "Remove reminder" on a reminded programme, else
-  "Set reminder". Green does nothing: day jumps went, as the guide is used hours ahead.
+  "Set reminder". There are no day jumps, as the guide is used hours ahead.
+- **Green** steps through LG's favourite lists that have channels, then back to every channel. A list shows its
+  channels in LG's order, under its name beside the day; an HD row counts when its SD twin is in the list. The
+  footer names where Green goes next. The choice is remembered (`tvguide-favourites`); a list emptied in LG's
+  channel list falls back to every channel. Typing the number of a channel outside the list shows every channel.
 - **Blue** switches between one row per channel (the default) and every channel. By default an HD channel takes its
   SD twin's place and shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row. The choice is remembered (`tvguide-all-channels`).
 
@@ -70,6 +74,7 @@ roughly the same time across channels.
 | CH+ / CH− | 33 / 34              | Page by 9 rows                                     |
 | 0–9       | 48–57                | Type a channel number; jumps after 1.5 s           |
 | Red       | 403                  | Back to now                                        |
+| Green     | 404                  | Next favourite list, then every channel            |
 | Yellow    | 405                  | Set or cancel a reminder                           |
 | Blue      | 406                  | HD only / all channels                             |
 | Back      | 461 (Esc on desktop) | Cancel number entry, else close the app            |

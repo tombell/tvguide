@@ -25,7 +25,7 @@ companion service is needed.
 ## Limits
 
 - **Allow-list.** Only `iepg/getChannelList`, `iepg/getCurrentNextEventList`, `iepg/getEventList`,
-  `iepg/getReservationEventList` and `epgdb/find` can go this way, and only as `com.webos.service.iepg`. Any other URI or caller throws before a command is built.
+  `iepg/getReservationEventList`, `iepg/getFavoriteGroupList` and `epgdb/find` can go this way, and only as `com.webos.service.iepg`. Any other URI or caller throws before a command is built.
 - **Logos.** One other command prints LG's channel logo files as base64 (the web view can't load
   `/mnt/lg`). It only accepts paths in LG's two logo folders, ending in `.png`.
 - **Current channel.** The last is a fixed `cat /mnt/lg/cmn_data/lastchannel.json`, with no input from the app.

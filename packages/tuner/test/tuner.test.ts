@@ -9,6 +9,7 @@ import {
   createTuner,
   findWatched,
   FRESH_MS,
+  inGroup,
   merge,
   parseProgramme,
   parseTime,
@@ -78,7 +79,7 @@ void test("reads channels in the viewer’s order, falling back to the unfiltere
     t.channels().map((c) => c.logo),
     ["/mnt/lg/cmn_data/channel_logo/minor_logo_img/bbc1_h133x100.png", "", ""],
   );
-  assert.equal(calls.length, 2);
+  assert.equal(calls.filter((c) => c.uri.endsWith("/getChannelList")).length, 2);
   assert.ok(calls.every((c) => c.appId === "com.webos.service.iepg"));
 });
 
@@ -632,4 +633,55 @@ void test("a reminder is set and cancelled the way LG's guide does, and only for
   assert.deepEqual(await t.cancelReminder(p), { ok: true });
   assert.deepEqual(t.reminders(), {});
   assert.equal((await t.cancelReminder(p)).ok, false);
+});
+
+const channelNames = (l: Array<Channel>) => l.map((c) => c.name);
+
+void test("favourite lists come with their names and the channels' order, and an HD row counts for its SD twin", async () => {
+  const names = {
+    signalChannelId: 0,
+    channelName: 1,
+    majorNumber: 2,
+    channelId: 3,
+    favoriteGroup: 4,
+    favoriteIdxA: 5,
+    favoriteIdxB: 6,
+    serviceType: 7,
+  };
+  const { luna } = fake({
+    "/getChannelList": () => ({
+      returnValue: true,
+      names,
+      values: [
+        ["s1", "BBC ONE", 1, "c1", ["A"], 2, 250, 1],
+        ["s4", "Channel 4", 4, "c4", ["A", "B"], 0, 0, 1],
+        ["s13", "E4", 13, "c13", [], 250, 250, 1],
+        ["s101", "BBC ONE HD", 101, "c101", [], 250, 250, 25],
+        ["s14", "Film4", 14, "c14", ["A"], 1, 250, 1],
+      ],
+    }),
+    "/getFavoriteGroupList": () => ({
+      returnValue: true,
+      channelGroupList: [
+        { channelGroupName: "All", userEditedName: "All", isFavoriteGroup: false },
+        { channelGroupName: "A", userEditedName: "Evenings", isFavoriteGroup: true },
+        { channelGroupName: "B", userEditedName: "Favorite 2", isFavoriteGroup: true },
+      ],
+    }),
+  });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  assert.deepEqual(t.groups(), [
+    { id: "A", name: "Evenings" },
+    { id: "B", name: "Favorite 2" },
+  ]);
+  assert.deepEqual(channelNames(inGroup(t.channels(), "A")), ["Channel 4", "Film4", "BBC ONE"]);
+  assert.deepEqual(channelNames(inGroup(preferHd(t.channels()), "A")), [
+    "Channel 4",
+    "Film4",
+    "BBC ONE HD",
+  ]);
+  assert.deepEqual(channelNames(inGroup(t.channels(), "B")), ["Channel 4"]);
+  assert.deepEqual(inGroup(t.channels(), "C"), []);
+  assert.deepEqual(t.snapshot().groups, t.groups());
 });
