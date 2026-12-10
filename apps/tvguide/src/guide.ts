@@ -349,8 +349,6 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       focusRow(row);
     }
   }
-  const setShowAll = (on: boolean) =>
-    applySettings(Object.assign({}, settings, { allChannels: on }));
   const reminded = (p: Programme | null) => !!p && !!p.remind && !!tuner.reminders()[p.remind.id];
   const cellsOf = (c: Channel, t: number) => {
     const from = windowBounds(t).min;
@@ -817,7 +815,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         i = find();
       }
       if (i < 0 && !showAll) {
-        setShowAll(true);
+        applySettings(Object.assign({}, settings, { allChannels: true }));
         i = find();
       }
     }
@@ -844,14 +842,12 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     preview.keep(true);
     const r = await tuner.tune(f.c.id);
     tuning = false;
-    if (!r.ok) {
-      preview.keep(false);
-    }
     if (r.ok) {
       setLastChannel(f.c.id);
       // close once Live TV is in front (closing at once can race the switch); the timeout covers a TV that never hides us
       closeWhenHidden();
     } else {
+      preview.keep(false);
       toast("Couldn’t switch to " + f.c.name + ": " + (r.error || "unknown error"), 5000);
     }
   }
