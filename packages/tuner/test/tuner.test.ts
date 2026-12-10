@@ -574,3 +574,62 @@ void test("an HD channel takes its SD twin's place, keeping the SD one for its n
   assert.equal(findWatched(rows, { physical: 32, major: 101, minor: 101 }), 0);
   assert.equal(findWatched(rows, { physical: 32, major: 3, minor: 3 }), 1);
 });
+
+void test("a reminder is set and cancelled the way LG's guide does, and only for LG's online listings", async () => {
+  const set: Record<string, string> = {};
+  const { luna, calls } = fake({
+    "/getChannelList": channelList,
+    "/getReservationEventList": (p) => {
+      assert.deepEqual(p.channelId, ["c1", "c2", "c3"]);
+      return {
+        returnValue: true,
+        results: Object.keys(set).map((programId) => ({ programId, _id: set[programId] })),
+      };
+    },
+    "/watch/epgProgram/add": (p) => {
+      set[String(p.programId)] = "resv1";
+      return { returnValue: true };
+    },
+    "/delete": (p) => {
+      assert.deepEqual(p.scheduleIdList, ["resv1"]);
+      delete set["bbc_two/2026-12-0921:00"];
+      return { returnValue: true };
+    },
+  });
+  const t = createTuner({ luna, now: () => T0 });
+  await t.ensureChannels();
+  const raw: RawProgramme = {
+    programName: "Gardeners' World",
+    startTime: tv(21, 0),
+    endTime: tv(22, 0),
+    localStartTime: tv(21, 0),
+    localEndTime: tv(22, 0),
+    epgDataType: 3,
+    recordProgramId: "bbc_two/2026-12-0921:00",
+  };
+  const p = parseProgramme(raw, 0, Infinity);
+  assert.ok(p && p.remind);
+  assert.equal(parseProgramme({ ...raw, epgDataType: 1 }, 0, Infinity)?.remind, undefined);
+  // ITV's online listings are type 2
+  assert.ok(parseProgramme({ ...raw, epgDataType: 2 }, 0, Infinity)?.remind);
+
+  assert.deepEqual(await t.remind("s2", p), { ok: true });
+  const add = calls.find((c) => c.uri.endsWith("/watch/epgProgram/add"));
+  assert.equal(add?.appId, undefined);
+  assert.deepEqual(add?.payload, {
+    scheduleType: "watching",
+    channelId: "c2",
+    programId: "bbc_two/2026-12-0921:00",
+    programIdType: "online",
+    startTime: { year: 2026, month: 12, day: 9, hour: 21, minute: 0, second: 0 },
+    endTime: { year: 2026, month: 12, day: 9, hour: 22, minute: 0, second: 0 },
+    repeatType: "once",
+    repeatedWeekday: 0,
+    title: "Gardeners' World",
+  });
+  assert.deepEqual(t.reminders(), { "bbc_two/2026-12-0921:00": "resv1" });
+
+  assert.deepEqual(await t.cancelReminder(p), { ok: true });
+  assert.deepEqual(t.reminders(), {});
+  assert.equal((await t.cancelReminder(p)).ok, false);
+});

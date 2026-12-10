@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { Programme } from "@tvguide/tuner";
 
-import { indexAt, moveHorizontal, rowCells, shift, SPAN, windowBounds } from "../src/timeline.ts";
+import { indexAt, moveHorizontal, rowCells, SPAN, windowBounds } from "../src/timeline.ts";
 
 const H = 3600;
 const NOW = 1_800_000_000 + 600;
@@ -76,7 +76,11 @@ void test("the window never goes before the current half hour or past the guide 
   const cells = rowCells([p(WS - H, WS + H)], WS, WS + 72 * H);
   const v = moveHorizontal(cells, { ws: WS, anchor: NOW }, -1, NOW);
   assert.equal(v.ws, WS);
-  const far = shift({ ws: WS, anchor: NOW }, 30 * 24 * H, NOW);
+  const long = rowCells([p(WS - H, WS + 30 * 24 * H)], WS, WS + 30 * 24 * H);
+  let far = { ws: WS, anchor: NOW };
+  for (let i = 0; i < 1000; i++) {
+    far = moveHorizontal(long, far, 1, NOW);
+  }
   assert.equal(far.ws, windowBounds(NOW).max);
   assert.ok(far.anchor >= far.ws && far.anchor < far.ws + SPAN);
 });

@@ -137,6 +137,35 @@ returned the same broadcast rows, so the guide doesn't use it.
 This goes to `applicationManager/launch` as an ordinary app call (no root). Behaviour when Live TV is already open, or
 the TV is on another input, is still to be confirmed on a TV.
 
+## Reminders
+
+LG's guide sets a reminder by launching `com.webos.app.dvrpopup` with `activateType: "setReminder"` and the
+programme's fields. The popup asks the viewer to press Done (it closes itself after about 18 s without a key) and then
+makes one call, which the guide makes directly. It's in `default.permission`, open to every app, so no root is needed:
+
+```json
+// luna://com.webos.service.tvReservationAgent/watch/epgProgram/add
+{
+  "scheduleType": "watching",
+  "channelId": "1_32_1_1_4168_4168_9018",
+  "programId": "bbc_one_north_west_1/2026-12-1015:45",
+  "programIdType": "online",
+  "startTime": { "year": 2026, "month": 12, "day": 10, "hour": 15, "minute": 45, "second": 0 },
+  "endTime": { "year": 2026, "month": 12, "day": 10, "hour": 16, "minute": 30, "second": 0 },
+  "repeatType": "once",
+  "repeatedWeekday": 0,
+  "title": "The Marvellous Miniature Workshop"
+}
+```
+
+- `programId` is the online event's `recordProgramId` (`epgDataType` 3 for the BBC and Channel 4, 2 for ITV), and the times are its `localStartTime` and
+  `localEndTime`. The service checks the programme id against LG's listings ("Invalid program ID" otherwise); what a
+  broadcast-only programme would need isn't known, so those can't have reminders.
+- `tvReservationAgent/delete` with `{ "scheduleIdList": ["<_id>"] }` cancels one.
+- `iepg/getReservationEventList` with `channelId` (every channel: an empty list finds nothing), `localStartTime` and
+  `localEndTime` lists reminders and scheduled recordings, each with `_id`, `programId`, `channelId`, `startTime`
+  and `title`. It's private to iepg, so it goes through the root bridge.
+
 ## Current channel
 
 Live TV rewrites `/mnt/lg/cmn_data/lastchannel.json` (root-readable only) each time it tunes, and the file outlives
@@ -155,4 +184,4 @@ groups (`system.remote`, `secondscreen.all`) aren't open to a dev app anyway.
 
 ## Not used
 
-- Anything that changes TV state other than tuning.
+- Anything that changes TV state other than tuning and reminders.

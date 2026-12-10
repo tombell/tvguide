@@ -9,7 +9,6 @@ export const KEY = {
   CH_UP: 33,
   CH_DOWN: 34,
   RED: 403,
-  GREEN: 404,
   YELLOW: 405,
   BLUE: 406,
 } as const;

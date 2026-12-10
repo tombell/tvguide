@@ -6,12 +6,12 @@ Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model),
 
 Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `appinfo.json` asks for `1920x1080`.
 
-| Area                                                                                                                                                                   | Top  | Height |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
-| Details panel: channel, day and time, status, progress, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 picture | 36   | 200    |
-| Time ruler (half hours) and the day being shown                                                                                                                        | 252  | 44     |
-| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                 | 300  | 720    |
-| Footer: key legend, status (updating / data unavailable)                                                                                                               | 1030 | 36     |
+| Area                                                                                                                                                                             | Top  | Height |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
+| Details panel: channel, day and time, status, progress, reminder, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 picture | 36   | 200    |
+| Time ruler (half hours) and the day being shown                                                                                                                                  | 252  | 44     |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                           | 300  | 720    |
+| Footer: key legend, status (updating / data unavailable)                                                                                                                         | 1030 | 36     |
 
 The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
 rows and programmes instead of boxes, and one signal colour (red-orange) for what's on air.
@@ -52,21 +52,27 @@ roughly the same time across channels.
   show, the window scrolls an hour if that's enough, or else jumps to the half hour of its start.
 - Cells start at the current half hour. When a half hour passes, the window moves on with them before the next key
   or redraw is handled.
-- **Red** returns to now. **Green** and **Yellow** shift the window by a day either way.
+- **Red** returns to now.
+- **Yellow** sets a reminder for the focused programme, or cancels the one it has. It works like LG's own guide: when
+  the programme starts the TV offers to switch to it. Only programmes from LG's online listings (about 16 hours ahead)
+  can have one; a programme that has started can't. A bell marks reminded programmes in their cell and the details
+  panel, including reminders set in LG's guide. The footer reads "Remove reminder" on a reminded programme, else
+  "Set reminder". Green does nothing: day jumps went, as the guide is used hours ahead.
 - **Blue** switches between one row per channel (the default) and every channel. By default an HD channel takes its
   SD twin's place and shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row. The choice is remembered (`tvguide-all-channels`).
 
 ## Keys
 
-| Key                  | Code                 | Action                                             |
-| -------------------- | -------------------- | -------------------------------------------------- |
-| Arrows               | 37–40                | Move focus                                         |
-| OK                   | 13                   | Tune LG Live TV to the focused channel, then close |
-| CH+ / CH−            | 33 / 34              | Page by 9 rows                                     |
-| 0–9                  | 48–57                | Type a channel number; jumps after 1.5 s           |
-| Red / Green / Yellow | 403 / 404 / 405      | Now, +1 day, −1 day                                |
-| Blue                 | 406                  | HD only / all channels                             |
-| Back                 | 461 (Esc on desktop) | Cancel number entry, else close the app            |
+| Key       | Code                 | Action                                             |
+| --------- | -------------------- | -------------------------------------------------- |
+| Arrows    | 37–40                | Move focus                                         |
+| OK        | 13                   | Tune LG Live TV to the focused channel, then close |
+| CH+ / CH− | 33 / 34              | Page by 9 rows                                     |
+| 0–9       | 48–57                | Type a channel number; jumps after 1.5 s           |
+| Red       | 403                  | Back to now                                        |
+| Yellow    | 405                  | Set or cancel a reminder                           |
+| Blue      | 406                  | HD only / all channels                             |
+| Back      | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.
 

@@ -79,12 +79,6 @@ export function moveHorizontal(cells: Array<Cell>, view: View, dir: 1 | -1, nowS
   return { ws, anchor: Math.max(target.start, ws) };
 }
 
-export function shift(view: View, by: number, nowS: number): View {
-  const b = windowBounds(nowS);
-  const ws = clamp(view.ws + by, b.min, b.max);
-  return { ws, anchor: clamp(view.anchor + (ws - view.ws), ws, ws + SPAN - 1) };
-}
-
 export function atNow(nowS: number): View {
   return { ws: windowBounds(nowS).min, anchor: nowS };
 }

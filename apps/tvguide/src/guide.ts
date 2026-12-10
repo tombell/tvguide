@@ -1,5 +1,5 @@
 import { findWatched, preferHd, readLogos, readWatchedChannel } from "@tvguide/tuner";
-import type { Channel, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
+import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
 import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
@@ -19,7 +19,6 @@ import {
   indexAt,
   moveHorizontal,
   rowCells,
-  shift,
   SPAN,
   HALF_HOUR,
   windowBounds,
@@ -40,6 +39,9 @@ const LOGO_SAVE_DELAY_MS = 2000;
 const ART_DELAY_MS = 400;
 const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger failed to shrink
 const NOW_TAG_W = 96;
+const BELL_W = 24; // the reminder bell before a cell's title, with its gap
+const BELL =
+  '<svg class="bell" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a1 1 0 0 1 1 1v.6a4.5 4.5 0 0 1 3.5 4.4v3l1.2 1.7a.5.5 0 0 1-.4.8H2.7a.5.5 0 0 1-.4-.8l1.2-1.7v-3A4.5 4.5 0 0 1 7 3.1v-.6a1 1 0 0 1 1-1zM6.3 14h3.4a1.7 1.7 0 0 1-3.4 0z"/></svg>';
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const GAP_LABEL = { loaded: "No information", failed: "Couldn’t load", pending: "Loading…" };
@@ -154,8 +156,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     '<div class="ruler" id="ruler"></div>' +
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
-    '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now<b><span class="k-dot k-green"></span></b>+1 day' +
-    '<b><span class="k-dot k-yellow"></span></b>−1 day' +
+    '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now' +
+    '<b><span class="k-dot k-yellow"></span></b><span id="remind-label">Set reminder</span>' +
     '<b><span class="k-dot k-blue"></span></b><span id="all-label"></span>' +
     "<b>0–9</b>Channel<b>Back</b>Exit" +
     '</span><span class="status" id="status"></span></footer>' +
@@ -228,6 +230,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     return rows;
   };
   const allLabel = root.querySelector("#all-label");
+  const remindLabel = root.querySelector("#remind-label");
   const labelAll = () => {
     if (allLabel) {
       allLabel.textContent = showAll ? "HD only" : "All channels";
@@ -246,6 +249,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     jumpTo(Math.max(0, i));
     toast(showAll ? "Showing all channels" : "Showing HD where a channel has both", 2500);
   }
+  const reminded = (p: Programme | null) => !!p && !!p.remind && !!tuner.reminders()[p.remind.id];
   const cellsOf = (c: Channel, t: number) => {
     const from = windowBounds(t).min;
     return rowCells(tuner.programmes(c.id), from, from + AHEAD);
@@ -304,15 +308,21 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         if (width < 2) {
           continue;
         }
+        const bell = reminded(x.p);
         const cls =
           "cell" +
           (x.p ? "" : " gap") +
           (x.p && x.start <= t && x.end > t ? " live" : "") +
           (i === fi ? " focus" : "") +
           (x.start < ws ? " cut" : "");
-        const title = escapeHtml(
-          fitTitle(x.p ? x.p.title : GAP_LABEL[tuner.scheduleState(c.id)], width - CELL_INSET),
-        );
+        const title =
+          (bell ? BELL : "") +
+          escapeHtml(
+            fitTitle(
+              x.p ? x.p.title : GAP_LABEL[tuner.scheduleState(c.id)],
+              width - CELL_INSET - (bell ? BELL_W : 0),
+            ),
+          );
         const time =
           x.p && width > 160
             ? '<span class="time">' + clock(x.start) + "–" + clock(x.end) + "</span>"
@@ -433,6 +443,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
 
   function renderDetails(t: number) {
     const f = focused(t);
+    if (remindLabel) {
+      remindLabel.textContent = f && reminded(f.cell.p) ? "Remove reminder" : "Set reminder";
+    }
     showArt(f && f.cell.p && f.cell.p.img ? f.cell.p.img : "");
     if (!f) {
       els.details.innerHTML = "";
@@ -482,6 +495,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       escapeHtml(status(p.start, p.end, t)) +
       "</span>" +
       progress +
+      (reminded(p) ? '<span class="d-remind">' + BELL + "Reminder set</span>" : "") +
       (p.genre ? "<span>" + escapeHtml(p.genre) + "</span>" : "") +
       (p.access
         ? "<span>" +
@@ -556,7 +570,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return;
     }
     enterGuide();
-    await tuner.ensureNowNext();
+    await Promise.all([tuner.ensureNowNext(), tuner.ensureReminders()]);
     busy = false;
     if (snapKey() !== savedKey) {
       savedKey = snapKey();
@@ -695,6 +709,39 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
   }
 
+  let reminding = false;
+  async function toggleReminder() {
+    const t = nowS();
+    const f = focused(t);
+    const p = f && f.cell.p;
+    if (!f || !p || reminding) {
+      return;
+    }
+    if (p.start <= t) {
+      return toast("This programme has already started");
+    }
+    if (!p.remind) {
+      return toast(
+        "A reminder needs LG’s online listing, which doesn’t reach this programme yet",
+        4000,
+      );
+    }
+    const on = reminded(p);
+    reminding = true;
+    toast(on ? "Cancelling the reminder…" : "Setting a reminder…", 10_000);
+    const r = on ? await tuner.cancelReminder(p) : await tuner.remind(f.c.id, p);
+    reminding = false;
+    if (r.ok) {
+      toast(on ? "Reminder cancelled" : "Reminder set for " + p.title);
+    } else {
+      toast(
+        "Couldn’t " + (on ? "cancel" : "set") + " the reminder: " + (r.error || "unknown error"),
+        5000,
+      );
+    }
+    render();
+  }
+
   let closing = false;
   let closeTimer = 0;
   function closeWhenHidden() {
@@ -777,14 +824,11 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       case KEY.RED:
         view = atNow(t);
         break;
-      case KEY.GREEN:
-        view = shift(view, 24 * 3600, t);
-        break;
       case KEY.BLUE:
         toggleAll();
         break;
       case KEY.YELLOW:
-        view = shift(view, -24 * 3600, t);
+        void toggleReminder();
         break;
       default:
         return;

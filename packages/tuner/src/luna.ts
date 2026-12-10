@@ -14,6 +14,19 @@ export interface RawProgramme {
   isSignLanguage?: boolean;
   guidance?: string;
   imgUrl?: string;
+  /** 2 or 3 for LG's online listings, 1 for the broadcast schedule. */
+  epgDataType?: number;
+  /** The online listing's programme id, which reminders are set against. */
+  recordProgramId?: string;
+  localStartTime?: string;
+  localEndTime?: string;
+}
+
+/** A reminder or scheduled recording, from getReservationEventList. */
+export interface RawReservation {
+  _id?: string;
+  programId?: string;
+  channelId?: string;
 }
 
 export interface ChannelListNames {
@@ -37,7 +50,8 @@ export interface LunaReply {
   stderrString?: string;
   names?: ChannelListNames;
   values?: Array<Array<string | number | boolean | null>>;
-  results?: Array<RawProgramme>;
+  results?: Array<RawProgramme & RawReservation>;
+  scheduleId?: string;
   programList?: Array<RawProgramme>;
   next?: string;
 }
@@ -70,11 +84,30 @@ export interface LunaPayload {
   channelMode?: Array<string>;
   requestField?: Array<string>;
   format?: number;
-  channelId?: Array<string>;
+  /** A list for the guide service, one id for a reminder. */
+  channelId?: string | Array<string>;
   localStartTime?: string;
   localEndTime?: string;
   id?: string;
   params?: { id: string; channelId: string };
+  scheduleType?: string;
+  programId?: string;
+  programIdType?: string;
+  startTime?: ReservationTime;
+  endTime?: ReservationTime;
+  repeatType?: string;
+  repeatedWeekday?: number;
+  title?: string;
+  scheduleIdList?: Array<string>;
+}
+
+export interface ReservationTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
 }
 
 interface PalmServiceBridge {

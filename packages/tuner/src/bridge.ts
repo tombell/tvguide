@@ -14,6 +14,7 @@ const PRIVILEGED = new Map<string, string>([
   ["luna://com.webos.service.iepg/getChannelList", IEPG],
   ["luna://com.webos.service.iepg/getCurrentNextEventList", IEPG],
   ["luna://com.webos.service.iepg/getEventList", IEPG],
+  ["luna://com.webos.service.iepg/getReservationEventList", IEPG],
   ["luna://com.webos.epgdb/find", IEPG],
 ]);
 

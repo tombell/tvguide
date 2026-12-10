@@ -11,6 +11,8 @@
   --rule-strong: #3b3832;
   --live: #171511;
   --signal: #ff5233;
+  --remind: #f2c94c;
+  --remind-on-paper: #8a6410;
   --paper: #ede8dd;
   --paper-ink: #12110e;
   --sans: "Golos Text", "LG Smart UI", "Helvetica Neue", Arial, sans-serif;
@@ -146,6 +148,28 @@ body {
   line-height: 26px;
   color: var(--ink-2);
   vertical-align: middle;
+}
+.d-remind {
+  color: var(--remind);
+}
+.d-remind .bell {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+.bell {
+  fill: currentColor;
+}
+.cell .bell {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  color: var(--remind);
+}
+.cell.focus .bell {
+  color: var(--remind-on-paper);
 }
 .d-guide {
   color: var(--ink);
@@ -366,9 +390,6 @@ body {
 }
 .k-red {
   background: #e5484d;
-}
-.k-green {
-  background: #46a758;
 }
 .k-yellow {
   background: #f5d90a;

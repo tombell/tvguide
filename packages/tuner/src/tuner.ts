@@ -1,12 +1,18 @@
 import { IEPG, isLogoPath, NotWebOSError, RootUnavailableError } from "./bridge.ts";
 import type { Luna, LunaPayload, LunaReply, WatchedChannel } from "./bridge.ts";
-import type { ChannelAttribute, EpgdbQuery, RawProgramme } from "./luna.ts";
+import type { ChannelAttribute, EpgdbQuery, RawProgramme, ReservationTime } from "./luna.ts";
 
 const KIND = "com.webos.service.legacybroadcast.";
 const PAGE = 500; // epgdb refuses a larger limit
 const MAX_PAGES = 12;
 export const FRESH_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
+// reminders can also be set in LG's own guide and vanish once they fire, so they're re-read more often
+const REMINDERS_FRESH_MS = 2 * 60 * 1000;
+const RESERVATIONS = "luna://com.webos.service.tvReservationAgent/";
+// LG marks its online listings 3 (the BBC and Channel 4 here) or 2 (ITV); the broadcast schedule is 1
+const ONLINE = [2, 3];
+const LOCAL_TIME = /^\d{4},\d{1,2},\d{1,2},\d{1,2},\d{1,2},\d{1,2}$/;
 const BEFORE_S = 2 * 3600;
 // The broadcast schedule covers about 7 days once the TV has collected it, which took under 3 hours after a restart.
 const AFTER_S = 7 * 24 * 3600;
@@ -55,6 +61,8 @@ export interface Programme {
   guide?: string;
   /** A picture of the programme on the web: the BBC's own, or Gracenote's through LG's servers. */
   img?: string;
+  /** What a reminder needs: LG's online listing id and local times ("YYYY,MM,DD,hh,mm,ss"). */
+  remind?: { id: string; from: string; to: string };
 }
 
 type ErrorKind = "platform" | "root" | "empty" | "service";
@@ -262,6 +270,16 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
   if (IMAGE_URL.test(img)) {
     out.img = img;
   }
+  const localStart = String(p.localStartTime || "");
+  const localEnd = String(p.localEndTime || "");
+  if (
+    ONLINE.indexOf(Number(p.epgDataType)) >= 0 &&
+    p.recordProgramId &&
+    LOCAL_TIME.test(localStart) &&
+    LOCAL_TIME.test(localEnd)
+  ) {
+    out.remind = { id: String(p.recordProgramId), from: localStart, to: localEnd };
+  }
   return out;
 }
 
@@ -275,6 +293,26 @@ export function formatTime(s: number): string {
     two(d.getUTCMinutes()),
     two(d.getUTCSeconds()),
   ].join(",");
+}
+
+export function reservationTime(s: string): ReservationTime {
+  const [year, month, day, hour, minute, second] = s.split(",").map(Number);
+  return { year, month, day, hour, minute, second };
+}
+
+/** Programme id (Programme.remind.id) -> the TV's reminder id. */
+export interface Reminders {
+  [programmeId: string]: string;
+}
+
+export function parseReminders(r: LunaReply | null | undefined): Reminders {
+  const out: Reminders = {};
+  for (const x of r && Array.isArray(r.results) ? r.results : []) {
+    if (x && typeof x.programId === "string" && typeof x._id === "string") {
+      out[x.programId] = x._id;
+    }
+  }
+  return out;
 }
 
 export function merge(lists: Array<Array<Programme>>): Array<Programme> {
@@ -385,6 +423,12 @@ export interface Tuner {
   channels(): Array<Channel>;
   programmes(id: string): Array<Programme>;
   tune(id: string): Promise<{ ok: boolean; error?: string }>;
+  /** Reminders set here or in LG's own guide. */
+  reminders(): Reminders;
+  ensureReminders(): Promise<void>;
+  /** Sets a reminder like LG's guide does: the TV offers to switch channel when the programme starts. */
+  remind(channelId: string, p: Programme): Promise<{ ok: boolean; error?: string }>;
+  cancelReminder(p: Programme): Promise<{ ok: boolean; error?: string }>;
   error(): TunerError | null;
   pfError(): TunerError | null;
 }
@@ -397,7 +441,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
   const sched: Record<string, Cached<Array<Programme>>> = {};
 
   const fresh = (c: Cached<unknown>) => c.at <= now() && now() < c.until;
-  function load<T>(c: Cached<T>, read: () => Promise<T>): Promise<void> {
+  function load<T>(c: Cached<T>, read: () => Promise<T>, freshMs = FRESH_MS): Promise<void> {
     if (c.busy) {
       return c.busy;
     }
@@ -409,7 +453,7 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
         (v) => {
           c.value = v;
           c.at = now();
-          c.until = c.at + FRESH_MS;
+          c.until = c.at + freshMs;
           c.error = null;
         },
         (error: unknown) => {
@@ -574,6 +618,73 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     });
   }
 
+  const reminders = cached<Reminders>({});
+  const ensureReminders = () =>
+    load(
+      reminders,
+      async () => {
+        const ids = channels.value.map((c) => c.cid).filter(Boolean);
+        if (!ids.length) {
+          return {};
+        }
+        const w = range();
+        // an empty channel list finds nothing, so every channel is named
+        const r = await ask("luna://com.webos.service.iepg/getReservationEventList", {
+          channelId: ids,
+          localStartTime: formatTime(w.from - ZONE_S),
+          localEndTime: formatTime(w.to + ZONE_S),
+        });
+        if (!r || r.returnValue === false) {
+          throw new Error((r && r.errorText) || "the reminder list gave no answer");
+        }
+        return parseReminders(r);
+      },
+      REMINDERS_FRESH_MS,
+    );
+  // reminders.busy may hold a read started before the change; wait for it, then read again
+  async function rereadReminders() {
+    await reminders.busy;
+    reminders.until = 0;
+    await ensureReminders();
+  }
+  async function reservation(method: string, payload: LunaPayload) {
+    try {
+      const r = await luna(RESERVATIONS + method, payload, { wait: 5000 });
+      if (!r || r.returnValue === false) {
+        return { ok: false, error: String((r && r.errorText) || "the TV refused") };
+      }
+      await rereadReminders();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  }
+  function remind(channelId: string, p: Programme) {
+    const c = channels.value.filter((x) => x.id === channelId)[0];
+    if (!c || !c.cid || !p.remind) {
+      return Promise.resolve({ ok: false, error: "no listing to set a reminder from" });
+    }
+    // the payload LG's reminder popup sends once the viewer presses Done
+    return reservation("watch/epgProgram/add", {
+      scheduleType: "watching",
+      channelId: c.cid,
+      programId: p.remind.id,
+      programIdType: "online",
+      startTime: reservationTime(p.remind.from),
+      endTime: reservationTime(p.remind.to),
+      repeatType: "once",
+      repeatedWeekday: 0,
+      title: p.title,
+    });
+  }
+  function cancelReminder(p: Programme) {
+    const id = p.remind ? reminders.value[p.remind.id] : "";
+    if (!id) {
+      return Promise.resolve({ ok: false, error: "no reminder is set" });
+    }
+    return reservation("delete", { scheduleIdList: [id] });
+  }
+
   async function tune(id: string) {
     const c = channels.value.filter((x) => x.id === id)[0];
     if (!c || !c.cid) {
@@ -634,6 +745,10 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
     channels: () => channels.value,
     programmes: (id) => merge([(sched[id] && sched[id].value) || [], pf.value[id] || []]),
     tune,
+    reminders: () => reminders.value,
+    ensureReminders,
+    remind,
+    cancelReminder,
     error: () => channels.error,
     pfError: () => pf.error,
   };
