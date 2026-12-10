@@ -6,6 +6,8 @@ services and hands playback to LG's Live TV app.
 ```
 apps/tvguide (web app, one classic script)
   guide.ts      grid, details panel, keys, lifecycle
+  settings.ts   saved settings and the grid geometry they give
+  settings-screen.ts  the settings panel (blue key)
   timeline.ts   time window and focus movement (pure)
   store.ts      snapshot in localStorage for an instant start
         │
@@ -60,7 +62,7 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
 ## Footprint
 
 - Storage: five localStorage keys in the app's own origin (`tvguide-snapshot-v8`, `tvguide-last-channel`,
-  `tvguide-logos-v1`, `tvguide-all-channels`, `tvguide-favourites`), removed with the app.
+  `tvguide-logos-v1`, `tvguide-settings-v1`, `tvguide-favourites`), removed with the app.
 - Timers: one 30-second interval while the app is visible (moves the now line, refreshes stale data), stopped when
   hidden. A debounce for schedule loading and short toast and digit-entry timers.
 - Nothing is written outside the app, and no LG or Hearth settings are changed.

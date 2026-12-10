@@ -1,6 +1,7 @@
 # Guide UI
 
-Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model), `format.ts`, `style.css`.
+Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model), `settings.ts` and
+`settings-screen.ts` (settings), `format.ts`, `style.css`.
 
 ## Layout
 
@@ -10,7 +11,7 @@ Drawn for 1920 × 1080. `main.ts` scales `#app` to the web view's width, and `ap
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------ |
 | Details panel: channel, day and time, status, progress, reminder, genre, access services, title with episode, description (3 lines); text 1440 px wide, then a 348 × 196 live picture or programme picture | 36   | 200    |
 | Time ruler (half hours), the day and the favourite list being shown                                                                                                                                        | 252  | 44     |
-| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours                                                                                                                     | 300  | 720    |
+| Grid: 9 rows of 80 px. Channel column 320 px, then a 1496 px timeline covering 2 hours (see Settings)                                                                                                      | 300  | 720    |
 | Footer: key legend, status (updating / data unavailable)                                                                                                                                                   | 1030 | 36     |
 
 The look is a printed listings page on a dark screen: warm paper-coloured ink on near-black, hairline rules between
@@ -49,7 +50,7 @@ roughly the same time across channels.
 - `rowCells` turns a channel's programmes into cells and fills every gap with a "no information" cell, so a row
   always has something to focus and OK always has a channel to tune. Cells never overlap: a programme that starts
   before the previous one ends (an overrun) starts where it ends.
-- The visible window is 2 hours, starting on a half hour. It can't start before the current half hour or run past
+- The visible window is 2 hours (or as set), starting on a half hour. It can't start before the current half hour or run past
   the 7 days of guide data.
 - **Left/Right** scroll the window by an hour while the focused cell runs past that edge of the window, keeping
   focus on it. A long programme, or a channel off air overnight, therefore never makes the window jump past hours
@@ -67,11 +68,11 @@ roughly the same time across channels.
   channels in LG's order, under its name beside the day; an HD row counts when its SD twin is in the list. The
   footer names where Green goes next. The choice is remembered (`tvguide-favourites`); a list emptied in LG's
   channel list falls back to every channel. Typing the number of a channel outside the list shows every channel.
-- **Blue** switches between TV channels with one row each (the default, "Show all") and every channel ("Show
-  less"). By default radio stations and data services are hidden, and an HD channel takes its SD twin's place and
+- **Blue** opens the settings (below). Its _Radio and SD channels_ setting switches between TV channels with one
+  row each (the default) and every channel. By default radio stations and data services are hidden, and an HD channel takes its SD twin's place and
   shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row.
   Typing a hidden radio station's number shows every channel and jumps to it. A favourite list keeps any radio
-  station in it. The choice is remembered (`tvguide-all-channels`).
+  station in it.
 
 ## Keys
 
@@ -84,7 +85,7 @@ roughly the same time across channels.
 | Red       | 403                  | Back to now                                        |
 | Green     | 404                  | Next favourite list, then every channel            |
 | Yellow    | 405                  | Set or cancel a reminder                           |
-| Blue      | 406                  | Show all (radio, SD twins) / show less             |
+| Blue      | 406                  | Open or close the settings                         |
 | Back      | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.
@@ -93,9 +94,27 @@ Any other key cancels number entry. OK during number entry jumps at once.
 (Hearth, or Live TV if the guide was opened from there). The pointer is never needed and doesn't move focus. With
 the Magic Remote pointer showing, OK arrives as a click, so a click anywhere acts as OK.
 
+## Settings
+
+Blue opens a panel over the right of the grid. Up/Down choose a setting, Left/Right (or OK, or a click) change it,
+and Back or Blue close it. Each change is saved (`tvguide-settings-v1`) and drawn at once, keeping focus on the same
+channel and time. Other keys do nothing while it's open. Saved values that are missing or no longer valid fall back
+to the defaults, and the old `tvguide-all-channels` choice is carried over once.
+
+| Setting               | Choices (default first)             | Effect                                                                                                                                                              |
+| --------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Radio and SD channels | Hidden, Shown                       | See Blue above                                                                                                                                                      |
+| Live picture          | Follows focus, After 3 seconds, Off | How long focus rests before the box moves the tuner. Off hands the tuner back to Live TV's channel and shows programme pictures instead                             |
+| OK button             | Watch and close, Watch here         | Watch here moves the live picture to the channel at once and makes it Live TV's channel when the guide closes. Without a live picture, OK tunes and closes as usual |
+| Rows                  | 9, 7, 11                            | Rows share the grid's 720 px (102, 80 or 65 px each). At 11 rows cells show only the title                                                                          |
+| Hours shown           | 2, 1½, 3                            | The timeline's span. Left/Right still scroll by an hour                                                                                                             |
+| Channel column        | Logos, Names                        | Names never reads LG's logo files                                                                                                                                   |
+| Clock                 | 24-hour, 12-hour                    | 12-hour times read `9:00–10:30pm`, naming am or pm once when both ends share it                                                                                     |
+| Text size             | Normal, Large                       | Larger grid titles, times and names, and details text. Cell titles are fitted at the larger size                                                                    |
+
 ## Rendering
 
-Only the 9 rows on screen exist. Every change redraws them, the ruler and the details panel from the data as one
+Only the rows on screen exist. Every change redraws them, the ruler and the details panel from the data as one
 HTML string (a few dozen elements), so there's no per-element state to keep in step. Values are HTML-escaped.
 
 ## Lifecycle

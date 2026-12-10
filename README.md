@@ -46,16 +46,18 @@ It then appears in Hearth's app list like any other app.
 
 ## Remote
 
-| Button         | Action                                    |
-| -------------- | ----------------------------------------- |
-| ▲ ▼            | Channels                                  |
-| ◀ ▶            | Programmes (the window scrolls as needed) |
-| OK             | Watch the focused channel in LG Live TV   |
-| CH + / −       | Page through channels                     |
-| 0–9            | Jump to a channel number                  |
-| Red            | Back to now                               |
-| Green / Yellow | Forward / back one day                    |
-| Back           | Close (returns to Hearth)                 |
+| Button   | Action                                     |
+| -------- | ------------------------------------------ |
+| ▲ ▼      | Channels                                   |
+| ◀ ▶      | Programmes (the window scrolls as needed)  |
+| OK       | Watch the focused channel in LG Live TV    |
+| CH + / − | Page through channels                      |
+| 0–9      | Jump to a channel number                   |
+| Red      | Back to now                                |
+| Green    | Next LG favourite list, then every channel |
+| Yellow   | Set or cancel a reminder                   |
+| Blue     | Settings                                   |
+| Back     | Close (returns to Hearth)                  |
 
 ### Guide button
 
