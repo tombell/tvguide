@@ -1,4 +1,4 @@
-import { findWatched, readLogos, readWatchedChannel } from "@tvguide/tuner";
+import { findWatched, preferHd, readLogos, readWatchedChannel } from "@tvguide/tuner";
 import type { Channel, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
 import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
@@ -10,6 +10,8 @@ import {
   saveSavedLogos,
   saveSnapshot,
   setLastChannel,
+  setShowAllChannels,
+  showAllChannels,
 } from "./store.ts";
 import {
   atNow,
@@ -130,6 +132,12 @@ function forgetTitleWidths() {
   titleCanvas = null;
 }
 
+/** The number a row shows: an HD channel standing in for an SD one shows the SD one's. */
+function number(c: Channel): string {
+  const shown = c.sd || c;
+  return shown.n || String(shown.major || "");
+}
+
 function requireElement(root: HTMLElement, id: string): HTMLElement {
   const el = root.querySelector<HTMLElement>("#" + id);
   if (!el) {
@@ -146,7 +154,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     '<div class="grid" id="grid"></div>' +
     '<footer class="footer"><span class="legend">' +
     '<b>OK</b>Watch<b>CH ▲▼</b>Page<b><span class="k-dot k-red"></span></b>Now<b><span class="k-dot k-green"></span></b>+1 day' +
-    '<b><span class="k-dot k-yellow"></span></b>−1 day<b>0–9</b>Channel<b>Back</b>Exit' +
+    '<b><span class="k-dot k-yellow"></span></b>−1 day' +
+    '<b><span class="k-dot k-blue"></span></b><span id="all-label"></span>' +
+    "<b>0–9</b>Channel<b>Back</b>Exit" +
     '</span><span class="status" id="status"></span></footer>' +
     '<div class="message" id="message" hidden></div>' +
     '<div class="toast" id="toast" hidden></div>';
@@ -191,7 +201,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     savedLogos[path] = data;
     clearTimeout(logosSaveTimer);
     logosSaveTimer = window.setTimeout(() => {
-      const paths = channels()
+      const paths = tuner
+        .channels()
         .map((c) => c.logo)
         .filter(Boolean);
       saveSavedLogos(savedLogos, paths);
@@ -200,7 +211,40 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
   const snapKey = () => tuner.snapshot().channelsAt + ":" + tuner.snapshot().pfAt;
   let savedKey = snapKey();
 
-  const channels = () => tuner.channels();
+  // HD where a channel has both, unless the viewer asked for every channel (the blue key)
+  let showAll = showAllChannels();
+  let rowsFor: Array<Channel> | null = null;
+  let rows: Array<Channel> = [];
+  const channels = (): Array<Channel> => {
+    const all = tuner.channels();
+    if (showAll) {
+      return all;
+    }
+    if (rowsFor !== all) {
+      rowsFor = all;
+      rows = preferHd(all);
+    }
+    return rows;
+  };
+  const allLabel = root.querySelector("#all-label");
+  const labelAll = () => {
+    if (allLabel) {
+      allLabel.textContent = showAll ? "HD only" : "All channels";
+    }
+  };
+  labelAll();
+  function toggleAll() {
+    const c = channels()[row];
+    const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
+    showAll = !showAll;
+    setShowAllChannels(showAll);
+    labelAll();
+    const i = channels().findIndex(
+      (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
+    );
+    jumpTo(Math.max(0, i));
+    toast(showAll ? "Showing all channels" : "Showing HD where a channel has both", 2500);
+  }
   const cellsOf = (c: Channel, t: number) => {
     const from = windowBounds(t).min;
     return rowCells(tuner.programmes(c.id), from, from + 72 * 3600);
@@ -247,11 +291,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
           ? '<span class="logo"></span>'
           : '<span class="name">' + escapeHtml(c.name) + "</span>";
       html +=
-        '<div class="ch"><span class="num">' +
-        escapeHtml(c.n || String(c.major || "")) +
-        "</span>" +
-        label +
-        "</div>";
+        '<div class="ch"><span class="num">' + escapeHtml(number(c)) + "</span>" + label + "</div>";
       html += '<div class="tl">';
       for (let i = 0; i < cells.length; i++) {
         const x = cells[i];
@@ -399,7 +439,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     const { c, cell } = f;
     const chan =
-      (c.n ? '<span class="d-num">' + escapeHtml(c.n) + "</span>" : "") +
+      (number(c) ? '<span class="d-num">' + escapeHtml(number(c)) + "</span>" : "") +
       '<span class="d-ch">' +
       escapeHtml(c.name) +
       "</span>";
@@ -546,7 +586,10 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       return w;
     }
     const last = lastChannel();
-    return Math.max(0, last ? list.findIndex((c) => c.id === last) : 0);
+    return Math.max(
+      0,
+      last ? list.findIndex((c) => c.id === last || (!!c.sd && c.sd.id === last)) : 0,
+    );
   }
   function followWatched() {
     const request = ++watchedRequest;
@@ -623,7 +666,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     if (!want) {
       return;
     }
-    const i = channels().findIndex((c) => c.n === want || String(c.major) === want);
+    const is = (c: Channel) => c.n === want || String(c.major) === want;
+    const i = channels().findIndex((c) => is(c) || (!!c.sd && is(c.sd)));
     if (i < 0) {
       return toast("No channel " + want);
     }
@@ -734,6 +778,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
         break;
       case KEY.GREEN:
         view = shift(view, 24 * 3600, t);
+        break;
+      case KEY.BLUE:
+        toggleAll();
         break;
       case KEY.YELLOW:
         view = shift(view, -24 * 3600, t);

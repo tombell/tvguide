@@ -53,6 +53,8 @@ roughly the same time across channels.
 - Cells start at the current half hour. When a half hour passes, the window moves on with them before the next key
   or redraw is handled.
 - **Red** returns to now. **Green** and **Yellow** shift the window by a day either way.
+- **Blue** switches between one row per channel (the default) and every channel. By default an HD channel takes its
+  SD twin's place and shows the SD number (BBC ONE HD as 1); OK tunes the HD channel, and typing either number (1 or 101) finds the row. The choice is remembered (`tvguide-all-channels`).
 
 ## Keys
 
@@ -63,6 +65,7 @@ roughly the same time across channels.
 | CH+ / CH−            | 33 / 34              | Page by 9 rows                                     |
 | 0–9                  | 48–57                | Type a channel number; jumps after 1.5 s           |
 | Red / Green / Yellow | 403 / 404 / 405      | Now, +1 day, −1 day                                |
+| Blue                 | 406                  | HD only / all channels                             |
 | Back                 | 461 (Esc on desktop) | Cancel number entry, else close the app            |
 
 Any other key cancels number entry. OK during number entry jumps at once.

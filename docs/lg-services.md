@@ -33,7 +33,9 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
     "majorNumber",
     "minorNumber",
     "channelMode",
-    "imgUrl"
+    "imgUrl",
+    "chanCode",
+    "serviceType"
   ],
   "format": 1
 }
@@ -50,6 +52,11 @@ payloads are guessed. Code: `packages/tuner/src/tuner.ts`.
   root bridge reads the files (see [root-bridge.md](root-bridge.md)); only paths in LG's two logo folders are used.
   The reply's `channelLogoServerUrl` is where LG fetches them from, but its file names aren't the ones in `imgUrl`,
   so it isn't used.
+- `serviceType` is the DVB service type: 1 for SD, 25 for HD (H.264), 22 for some SD channels, 12 for Freeview's
+  data service. On a UK TV, 9 HD channels (101 to 107, 203, 204) carry the same listings as an SD one.
+  `chanCode` is LG's code for the channel: readable for the BBC (`bbc_one_north_west_1`, `bbc_one_north_west_hd_1`),
+  a hash for most others. HD and SD twins pair by name ("ITV1 HD", "ITV1") or by that code with `_hd` removed, since
+  "BBC ONE NWstHD" and "BBC ONE N West" don't match by name.
 - Order: `majorNumber`, then `minorNumber`, then name. This is CleanYourTV's approach and is meant to match the TV's
   own order (still to be confirmed on Freeview, see [development.md](development.md)).
 

@@ -11,6 +11,7 @@ export const KEY = {
   RED: 403,
   GREEN: 404,
   YELLOW: 405,
+  BLUE: 406,
 } as const;
 
 export function digit(code: number): number {

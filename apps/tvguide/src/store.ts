@@ -1,7 +1,8 @@
 import type { Snapshot } from "@tvguide/tuner";
 
-const KEY = "tvguide-snapshot-v5";
+const KEY = "tvguide-snapshot-v6";
 const OLD_KEYS = [
+  "tvguide-snapshot-v5",
   "tvguide-snapshot-v1",
   "tvguide-snapshot-v2",
   "tvguide-snapshot-v3",
@@ -9,6 +10,7 @@ const OLD_KEYS = [
 ];
 const LAST = "tvguide-last-channel";
 const LOGOS = "tvguide-logos-v1";
+const ALL_CHANNELS = "tvguide-all-channels";
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
 function get(key: string): string | null {
@@ -92,3 +94,7 @@ export function saveSavedLogos(logos: SavedLogos, paths: Array<string>): void {
   }
   set(LOGOS, JSON.stringify(keep));
 }
+
+/** Whether to list SD channels that have an HD version too. */
+export const showAllChannels = () => get(ALL_CHANNELS) === "1";
+export const setShowAllChannels = (on: boolean) => set(ALL_CHANNELS, on ? "1" : "0");

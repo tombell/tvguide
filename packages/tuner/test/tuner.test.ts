@@ -12,6 +12,7 @@ import {
   merge,
   parseProgramme,
   parseTime,
+  preferHd,
 } from "../src/tuner.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 20, 10, 0);
@@ -486,6 +487,9 @@ void test("episode details come from the broadcaster's text first, then LG's num
   assert.equal(c4 && c4.ep, "Series 4, episode 34 of 35");
   assert.equal(c4 && c4.desc, "In Normandy, Tracey and Budo.");
   // ITV: only LG's numbers
+  const hd = at({ description: "Stepping on the truths and avoiding the lies. [S,AD] [HD]" });
+  assert.equal(hd && hd.desc, "Stepping on the truths and avoiding the lies.");
+  assert.equal(hd && hd.access, "S AD");
   const itv = at({ programSubTitle: "Chantel", seasonNo: "2", epsdNo: 79, isSignLanguage: true });
   assert.equal(itv && itv.ep, "Series 2, episode 79");
   assert.equal(itv && itv.access, "SL");
@@ -523,4 +527,36 @@ void test("a programme picture must be a web address", () => {
   assert.equal(pictureOf("javascript:alert(1)"), undefined);
   assert.equal(pictureOf("file:///mnt/lg/x.png"), undefined);
   assert.equal(pictureOf('https://x.test/a.jpg" onerror="alert(1)'), undefined);
+});
+
+const tunerChannel = (n: number, name: string, code: string, hd = false): Channel => ({
+  id: "s" + n,
+  cid: "1_32_" + n + "_" + n + "_1_" + n + "_9018",
+  n: String(n),
+  major: n,
+  minor: n,
+  name,
+  logo: "",
+  code,
+  hd,
+});
+
+void test("an HD channel takes its SD twin's place, keeping the SD one for its number", () => {
+  // as listed by a UK TV: the BBC pairs only by LG's code, ITV only by name
+  const list = [
+    tunerChannel(1, "BBC ONE N West", "bbc_one_north_west_1"),
+    tunerChannel(3, "ITV1", "251535565-51C9559B4FA723735C224B298459EDE6"),
+    tunerChannel(7, "That's TV", "139681"),
+    tunerChannel(101, "BBC ONE NWstHD", "bbc_one_north_west_hd_1", true),
+    tunerChannel(103, "ITV1 HD", "251535368-9142F73E36FC81169196EF56B80E1CDB", true),
+    tunerChannel(204, "CBeebies HD", "cbeebies_hd_1", true), // no SD twin listed
+  ];
+  const rows = preferHd(list);
+  assert.deepEqual(
+    rows.map((r) => r.n + (r.sd ? " for " + r.sd.n : "")),
+    ["101 for 1", "103 for 3", "7", "204"],
+  );
+  // Live TV on either twin finds the row
+  assert.equal(findWatched(rows, { physical: 32, major: 101, minor: 101 }), 0);
+  assert.equal(findWatched(rows, { physical: 32, major: 3, minor: 3 }), 1);
 });

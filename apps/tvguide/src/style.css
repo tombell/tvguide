@@ -373,6 +373,9 @@ body {
 .k-yellow {
   background: #f5d90a;
 }
+.k-blue {
+  background: #3e63dd;
+}
 .status {
   position: absolute;
   right: 0;

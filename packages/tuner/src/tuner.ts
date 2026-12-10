@@ -12,6 +12,7 @@ const AFTER_S = 72 * 3600;
 const DESCRIPTION_MAX = 600;
 const ZONE_S = 14 * 3600;
 const ACCESS = ["S", "AD", "SL"];
+const HD_SERVICE = 25; // DVB "H.264/AVC HD digital television"
 const ACCESS_SUFFIX = /\s*\[((?:S|AD|SL|HD)(?:,(?:S|AD|SL|HD))*)\]$/;
 const EPISODE_SUFFIX = /\s*\(S(\d+) Ep(\d+)(?:\/(\d+))?\)$/; // Channel 4: "(S4 Ep34/35)"
 const EPISODE_PREFIX = /^(\d+)\/(\d+)\.\s*/;
@@ -27,6 +28,12 @@ export interface Channel {
   minor: number;
   name: string;
   logo: string;
+  /** LG's code for the channel, e.g. "bbc_one_north_west_1"; a hash or "" for most. */
+  code?: string;
+  /** An HD service (DVB service type 25). */
+  hd?: boolean;
+  /** Set by preferHd: the SD channel this HD one stands in for, whose number it shows. */
+  sd?: Channel;
 }
 
 export interface Programme {
@@ -110,6 +117,8 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
       minor: num(col(row, c.minorNumber)),
       name: String(rawName),
       logo: isLogoPath(imgUrl) ? imgUrl : "",
+      code: String(col(row, c.chanCode) || ""),
+      hd: num(col(row, c.serviceType)) === HD_SERVICE,
     });
   }
   out.sort(
@@ -119,17 +128,57 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
   return out;
 }
 
+const sameName = (s: string) => s.toLowerCase().replace(/\s*hd$/, "");
+
+/**
+ * One row per channel: an HD channel that carries an SD one's programmes takes the SD one's place, and keeps it in
+ * `sd`. Pairs are found by name ("ITV1 HD" for "ITV1") or LG's code ("bbc_one_north_west_hd_1" for
+ * "bbc_one_north_west_1", whose names "BBC ONE NWstHD" and "BBC ONE N West" don't match).
+ */
+export function preferHd(channels: Array<Channel>): Array<Channel> {
+  const hdFor = new Map<string, Channel>();
+  for (const h of channels) {
+    if (!h.hd) {
+      continue;
+    }
+    const code = (h.code || "").replace(/_hd(_\d+)$/, "$1");
+    const sd = channels.find(
+      (c) =>
+        !c.hd &&
+        !hdFor.has(c.id) &&
+        ((code !== h.code && c.code === code) || sameName(c.name) === sameName(h.name)),
+    );
+    if (sd) {
+      hdFor.set(sd.id, h);
+    }
+  }
+  const replaced = new Set<string>();
+  hdFor.forEach((h) => replaced.add(h.id));
+  const out: Array<Channel> = [];
+  for (const c of channels) {
+    const h = hdFor.get(c.id);
+    if (h) {
+      out.push(Object.assign({}, h, { sd: c }));
+    } else if (!replaced.has(c.id)) {
+      out.push(c);
+    }
+  }
+  return out;
+}
+
 /** The row of the channel Live TV is on: its channel ID starts <medium>_<physical>_<major>_<minor>_. */
 export function findWatched(channels: Array<Channel>, w: WatchedChannel): number {
   const key = "_" + w.physical + "_" + w.major + "_" + w.minor + "_";
-  const exact = channels.findIndex((c) => {
+  const isKey = (c: Channel) => {
     const at = c.cid.indexOf("_");
     return at > 0 && c.cid.slice(at, at + key.length) === key;
-  });
+  };
+  const isNumber = (c: Channel) => c.major === w.major && c.minor === w.minor;
+  const exact = channels.findIndex((c) => isKey(c) || (!!c.sd && isKey(c.sd)));
   if (exact >= 0) {
     return exact;
   }
-  return channels.findIndex((c) => c.major === w.major && c.minor === w.minor);
+  return channels.findIndex((c) => isNumber(c) || (!!c.sd && isNumber(c.sd)));
 }
 
 export function parseProgramme(p: RawProgramme, from: number, to: number): Programme | null {
@@ -143,8 +192,8 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
 
   // UK descriptions end with the access services, e.g. "[AD,S]", which the broadcast database rows also carry
   const has = new Set<string>();
-  const marks = ACCESS_SUFFIX.exec(desc);
-  if (marks) {
+  // HD channels add a second marker: "[S] [HD]"
+  for (let marks = ACCESS_SUFFIX.exec(desc); marks; marks = ACCESS_SUFFIX.exec(desc)) {
     marks[1].split(",").forEach((m) => has.add(m));
     desc = desc.slice(0, marks.index).trim();
   }
@@ -410,6 +459,8 @@ export function createTuner(opts: { luna: Luna; now?: () => number }): Tuner {
       "minorNumber",
       "channelMode",
       "imgUrl",
+      "chanCode",
+      "serviceType",
     ];
     const get = async (attribute: Array<ChannelAttribute>) => {
       const r = await ask("luna://com.webos.service.iepg/getChannelList", {

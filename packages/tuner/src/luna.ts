@@ -25,6 +25,8 @@ export interface ChannelListNames {
   minorNumber?: number;
   channelMode?: number;
   imgUrl?: number;
+  chanCode?: number;
+  serviceType?: number;
 }
 
 export interface LunaReply {
