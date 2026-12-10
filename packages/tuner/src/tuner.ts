@@ -49,7 +49,7 @@ export interface Channel {
   fav?: Favourites;
 }
 
-export interface Favourites {
+interface Favourites {
   [group: string]: number;
 }
 
@@ -124,7 +124,7 @@ function col(row: Array<Cell>, idx: number | undefined): Cell | undefined {
   return idx === undefined ? undefined : row[idx];
 }
 
-export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
+function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
   if (!r || !Array.isArray(r.values) || !r.names || typeof r.names !== "object") {
     return [];
   }
@@ -181,7 +181,7 @@ export function parseChannels(r: LunaReply | null | undefined): Array<Channel> {
   return out;
 }
 
-export function parseGroups(r: LunaReply | null | undefined): Array<FavouriteGroup> {
+function parseGroups(r: LunaReply | null | undefined): Array<FavouriteGroup> {
   const out: Array<FavouriteGroup> = [];
   for (const g of r && Array.isArray(r.channelGroupList) ? r.channelGroupList : []) {
     const id = String((g && g.channelGroupName) || "");
@@ -354,7 +354,7 @@ export function parseProgramme(p: RawProgramme, from: number, to: number): Progr
   return out;
 }
 
-export function formatTime(s: number): string {
+function formatTime(s: number): string {
   const d = new Date(s * 1000);
   return [
     d.getUTCFullYear(),
@@ -366,17 +366,17 @@ export function formatTime(s: number): string {
   ].join(",");
 }
 
-export function reservationTime(s: string): ReservationTime {
+function reservationTime(s: string): ReservationTime {
   const [year, month, day, hour, minute, second] = s.split(",").map(Number);
   return { year, month, day, hour, minute, second };
 }
 
 /** Programme id (Programme.remind.id) -> the TV's reminder id. */
-export interface Reminders {
+interface Reminders {
   [programmeId: string]: string;
 }
 
-export function parseReminders(r: LunaReply | null | undefined): Reminders {
+function parseReminders(r: LunaReply | null | undefined): Reminders {
   const out: Reminders = {};
   for (const x of r && Array.isArray(r.results) ? r.results : []) {
     if (x && typeof x.programId === "string" && typeof x._id === "string") {

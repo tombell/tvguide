@@ -23,13 +23,12 @@ export interface RawProgramme {
 }
 
 /** A reminder or scheduled recording, from getReservationEventList. */
-export interface RawReservation {
+interface RawReservation {
   _id?: string;
   programId?: string;
-  channelId?: string;
 }
 
-export interface ChannelListNames {
+interface ChannelListNames {
   channelId?: number;
   channelNumber?: number;
   channelName?: number;
@@ -54,7 +53,7 @@ export interface ChannelListNames {
 }
 
 /** A channel group from getFavoriteGroupList: "All", or favourites "A" to "H". */
-export interface RawGroup {
+interface RawGroup {
   channelGroupName?: string;
   userEditedName?: string;
   isFavoriteGroup?: boolean;
@@ -70,14 +69,13 @@ export interface LunaReply {
   values?: Array<Array<string | number | boolean | null | Array<string>>>;
   channelGroupList?: Array<RawGroup>;
   results?: Array<RawProgramme & RawReservation>;
-  scheduleId?: string;
   /** utp.broadcast/getCurrentChannel: the channel a broadcast video is showing. */
   channel?: { channelId?: string };
   programList?: Array<RawProgramme>;
   next?: string;
 }
 
-export interface EpgdbWhere {
+interface EpgdbWhere {
   prop?: string;
   op?: string;
   val?: string;
