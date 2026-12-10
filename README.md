@@ -1,3 +1,7 @@
+<p align="center">
+    <img src="docs/tvguide.png" alt="TV Guide" width="600">
+</p>
+
 # TV Guide
 
 A fast programme guide for the built-in aerial/cable tuner of rooted LG webOS TVs (webOS 4 and newer), made to be
