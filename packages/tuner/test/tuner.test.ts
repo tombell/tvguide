@@ -200,7 +200,7 @@ void test("LG’s guide service and the broadcast database are merged, and eithe
   const ask = calls.find((c) => c.uri.endsWith("/getEventList"))?.payload;
   assert.deepEqual(ask?.channelId, ["c1"]);
   assert.ok(parseTime(ask?.localStartTime) <= T0 / 1000 - 2 * 3600 - 14 * 3600);
-  assert.ok(parseTime(ask?.localEndTime) >= T0 / 1000 + 48 * 3600 + 14 * 3600);
+  assert.equal(parseTime(ask?.localEndTime), T0 / 1000 + 48 * 3600 + 14 * 3600);
 });
 
 void test("a programme both sources list a minute or two apart shows once, as LG’s service has it", () => {
