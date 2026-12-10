@@ -2,7 +2,6 @@ import { luna } from "@tvguide/tuner";
 import type { LunaPayload } from "@tvguide/tuner";
 
 const BROADCAST = "luna://com.webos.service.utp.broadcast/";
-const FOLLOW_MS = 1000; // focus has to rest this long before the tuner moves
 const SETTLE_MS = 1500; // after a channel change, the old picture or black shows for about this long
 const RESTORE_WAIT_MS = 3000;
 
@@ -29,6 +28,7 @@ export function createPreview(box: HTMLElement, cover: HTMLElement, onState: () 
   let followTimer = 0;
   let settleTimer = 0;
   let keepChannel = false;
+  let followMs = 1000; // focus has to rest this long before the tuner moves
 
   function setCover(on: boolean) {
     cover.classList.toggle("shown", on);
@@ -127,7 +127,19 @@ export function createPreview(box: HTMLElement, cover: HTMLElement, onState: () 
       }
       setCover(channelId !== current);
       clearTimeout(followTimer);
-      followTimer = window.setTimeout(follow, FOLLOW_MS);
+      followTimer = window.setTimeout(follow, followMs);
+    },
+    setFollowDelay(ms: number) {
+      followMs = ms;
+    },
+    /** Moves to the channel at once and makes it the one Live TV is left on: the viewer chose to watch it. */
+    adopt(channelId: string) {
+      clearTimeout(followTimer);
+      wanted = channelId;
+      setCover(channelId !== current);
+      follow();
+      keepChannel = false;
+      original = channelId;
     },
     /** Whether the viewer chose to watch the focused channel, so the tuner stays where it ends up. */
     keep(on: boolean) {

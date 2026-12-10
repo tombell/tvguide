@@ -3,7 +3,14 @@ import { test } from "node:test";
 
 import type { Programme } from "@tvguide/tuner";
 
-import { indexAt, moveHorizontal, rowCells, SPAN, windowBounds } from "../src/timeline.ts";
+import {
+  fitWindow,
+  indexAt,
+  moveHorizontal,
+  rowCells,
+  SPAN,
+  windowBounds,
+} from "../src/timeline.ts";
 
 const H = 3600;
 const NOW = 1_800_000_000 + 600;
@@ -118,4 +125,21 @@ void test("a programme starting at the very end of the window brings the window 
   const v = moveHorizontal(cells, { ws: WS, anchor: NOW }, 1, NOW);
   assert.equal(cells[indexAt(cells, v.anchor)].p?.title, "next");
   assert.ok(v.ws > WS);
+});
+
+void test("a 3-hour window scrolls only when the focused programme runs past its edge", () => {
+  const cells = rowCells(
+    [p(WS, WS + 2 * H, "film"), p(WS + 2 * H, WS + 4 * H, "next")],
+    WS,
+    WS + 72 * H,
+  );
+  const v = moveHorizontal(cells, { ws: WS, anchor: NOW }, 1, NOW, 3 * H);
+  assert.deepEqual([cells[indexAt(cells, v.anchor)].p?.title, v.ws], ["next", WS]);
+});
+
+void test("shortening the window keeps the focused time on screen", () => {
+  const v = fitWindow({ ws: WS, anchor: WS + 2.5 * H }, NOW, 1.5 * H);
+  assert.ok(v.anchor >= v.ws && v.anchor < v.ws + 1.5 * H);
+  assert.equal(v.anchor, WS + 2.5 * H);
+  assert.deepEqual(fitWindow({ ws: WS, anchor: NOW }, NOW, 1.5 * H), { ws: WS, anchor: NOW });
 });

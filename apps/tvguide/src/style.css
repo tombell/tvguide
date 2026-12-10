@@ -17,6 +17,7 @@
   --paper-ink: #12110e;
   --sans: "Golos Text", "LG Smart UI", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", "DejaVu Sans Mono", monospace;
+  --row-h: 80px; /* set from the Rows setting */
 }
 html,
 body {
@@ -279,7 +280,7 @@ body {
   position: absolute;
   left: 0;
   width: 1824px;
-  height: 80px;
+  height: var(--row-h);
   border-bottom: 1px solid var(--rule);
   box-sizing: border-box;
 }
@@ -288,10 +289,10 @@ body {
   left: 0;
   top: 0;
   width: 320px;
-  height: 79px;
+  height: calc(var(--row-h) - 1px);
   white-space: nowrap;
   overflow: hidden;
-  line-height: 79px;
+  line-height: calc(var(--row-h) - 1px);
 }
 .ch .num {
   display: inline-block;
@@ -330,12 +331,12 @@ body {
   left: 328px;
   top: 0;
   width: 1496px;
-  height: 79px;
+  height: calc(var(--row-h) - 1px);
 }
 .cell {
   position: absolute;
   top: 0;
-  height: 79px;
+  height: calc(var(--row-h) - 1px);
   box-sizing: border-box;
   padding: 12px 16px 0;
   border-left: 1px solid var(--rule-strong);
@@ -399,6 +400,42 @@ body {
   background: var(--signal);
   opacity: 0.45;
   pointer-events: none;
+}
+
+/* Rows setting: 7 rows of 102 px have room to spare, 11 rows of 65 px only for the title. */
+#app[data-rows="7"] .cell {
+  padding-top: 20px;
+}
+#app[data-rows="11"] .cell {
+  padding-top: 16px;
+}
+#app[data-rows="11"] .cell .time {
+  display: none;
+}
+#app[data-rows="11"] .ch .logo {
+  height: 46px;
+}
+#app[data-rows="11"][data-text="large"] .cell {
+  padding-top: 13px;
+}
+
+/* Text size setting: the grid's titles, times and names, and the details text. */
+#app[data-text="large"] .cell .title {
+  font-size: 30px; /* TITLE_FONT_PX in guide.ts */
+  line-height: 36px;
+}
+#app[data-text="large"] .cell .time {
+  font-size: 22px;
+}
+#app[data-text="large"] .ch .name {
+  font-size: 30px;
+}
+#app[data-text="large"] .d-meta {
+  font-size: 26px;
+}
+#app[data-text="large"] .d-desc {
+  font-size: 30px;
+  line-height: 38px;
 }
 
 .footer {
