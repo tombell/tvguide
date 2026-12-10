@@ -57,3 +57,27 @@ const HTML_ESCAPES = new Map<string, string>([
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => HTML_ESCAPES.get(c) ?? c);
 }
+
+/**
+ * As many whole words of `text` as fit in `max` pixels, ending "…" when words were dropped, or "" when not even
+ * the first word fits, so a narrow cell never shows a fragment of a word.
+ */
+export function fitWords(text: string, max: number, measure: (s: string) => number): string {
+  if (measure(text) <= max) {
+    return text;
+  }
+  const words = text.split(" ");
+  let fitted = "";
+  for (let n = 1; n < words.length; n++) {
+    const candidate =
+      words
+        .slice(0, n)
+        .join(" ")
+        .replace(/[\s,:;.–-]+$/, "") + "…";
+    if (measure(candidate) > max) {
+      break;
+    }
+    fitted = candidate;
+  }
+  return fitted;
+}

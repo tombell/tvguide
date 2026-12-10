@@ -1,7 +1,7 @@
 import { findWatched, readLogos, readWatchedChannel } from "@tvguide/tuner";
 import type { Channel, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
-import { clock, day, duration, escapeHtml, status } from "./format.ts";
+import { clock, day, duration, escapeHtml, fitWords, status } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
 import { lastChannel, saveSnapshot, setLastChannel } from "./store.ts";
 import {
@@ -87,6 +87,37 @@ function bringToFront() {
   if (system && system.activate) {
     system.activate();
   }
+}
+
+const CELL_INSET = 33; // a cell's left border and padding on both sides
+const TITLE_FONT_PX = 26;
+let titleCanvas: CanvasRenderingContext2D | null = null;
+let fitted = new Map<string, string>();
+
+function fitTitle(text: string, max: number): string {
+  const key = max + "|" + text;
+  let out = fitted.get(key);
+  if (out === undefined) {
+    if (!titleCanvas) {
+      titleCanvas = document.createElement("canvas").getContext("2d");
+      if (titleCanvas) {
+        titleCanvas.font = TITLE_FONT_PX + "px " + getComputedStyle(document.body).fontFamily;
+      }
+    }
+    const ctx = titleCanvas;
+    out = ctx ? fitWords(text, max, (s) => ctx.measureText(s).width) : text;
+    if (fitted.size > 5000) {
+      fitted = new Map();
+    }
+    fitted.set(key, out);
+  }
+  return out;
+}
+
+// Measurements taken with a fallback font are wrong once Golos Text arrives.
+function forgetTitleWidths() {
+  fitted = new Map();
+  titleCanvas = null;
 }
 
 function requireElement(root: HTMLElement, id: string): HTMLElement {
@@ -204,7 +235,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
           (x.p && x.start <= t && x.end > t ? " live" : "") +
           (i === fi ? " focus" : "") +
           (x.start < ws ? " cut" : "");
-        const title = x.p ? escapeHtml(x.p.title) : GAP_LABEL[tuner.scheduleState(c.id)];
+        const title = escapeHtml(
+          fitTitle(x.p ? x.p.title : GAP_LABEL[tuner.scheduleState(c.id)], width - CELL_INSET),
+        );
         const time =
           x.p && width > 160
             ? '<span class="time">' + clock(x.start) + "–" + clock(x.end) + "</span>"
@@ -646,6 +679,14 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     tick = on ? window.setInterval(onTick, TICK_MS) : 0;
   }
 
+  if (document.fonts) {
+    const refit = () => {
+      forgetTitleWidths();
+      render();
+    };
+    void document.fonts.ready.then(refit);
+    document.fonts.addEventListener("loadingdone", refit);
+  }
   document.addEventListener("keydown", onKey);
   document.addEventListener("click", (e) => {
     e.preventDefault();
