@@ -66,7 +66,7 @@ export function saveSnapshot(s: Snapshot): void {
 export const lastChannel = () => get(LAST);
 export const setLastChannel = (id: string) => set(LAST, id);
 
-export interface SavedLogos {
+interface SavedLogos {
   [path: string]: string;
 }
 

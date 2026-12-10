@@ -22,7 +22,7 @@ const PRIVILEGED = new Map<string, string>([
 export class RootUnavailableError extends Error {}
 export class NotWebOSError extends Error {}
 
-export function shellQuote(value: string): string {
+function shellQuote(value: string): string {
   return "'" + value.replace(/'/g, String.raw`'\''`) + "'";
 }
 
@@ -132,7 +132,7 @@ export function logoCommand(paths: Array<string>): string {
 const BASE64 =
   /^(?:[A-Za-z0-9+/]{4})+(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$|^(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)$/;
 
-export interface LogoMap {
+interface LogoMap {
   [path: string]: string;
 }
 

@@ -20,7 +20,7 @@ const VALUES = {
 type Values = typeof VALUES;
 export type Settings = { -readonly [K in keyof Values]: Values[K][number] };
 
-export interface SettingDef {
+interface SettingDef {
   key: keyof Settings;
   label: string;
   /** Labels of the choices, in Left/Right order (sizes smallest first). */
