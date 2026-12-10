@@ -298,17 +298,20 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       favLabel.textContent = !group ? "Favourites" : next ? groupName(next) : "Every channel";
     }
   };
-  function cycleGroup() {
-    if (!groupsInUse().length) {
-      return toast("No favourite channels yet: add some in LG’s channel list", 4000);
-    }
+  function keepChannel(change: () => void) {
     const c = channels()[row];
     const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
-    setGroup(nextGroup());
+    change();
     const i = channels().findIndex(
       (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
     );
     jumpTo(Math.max(0, i));
+  }
+  function cycleGroup() {
+    if (!groupsInUse().length) {
+      return toast("No favourite channels yet: add some in LG’s channel list", 4000);
+    }
+    keepChannel(() => setGroup(nextGroup()));
     toast(group ? groupName(group) : "Every channel", 2000);
   }
   const remindLabel = root.querySelector("#remind-label");
@@ -339,13 +342,9 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     }
     view = fitWindow(view, nowS(), lay.span);
     if (next.allChannels !== showAll) {
-      const c = channels()[row];
-      const ids = c ? [c.id, c.sd ? c.sd.id : ""] : [];
-      showAll = next.allChannels;
-      const i = channels().findIndex(
-        (x) => ids.indexOf(x.id) >= 0 || (!!x.sd && ids.indexOf(x.sd.id) >= 0),
-      );
-      jumpTo(Math.max(0, i));
+      keepChannel(() => {
+        showAll = next.allChannels;
+      });
     } else {
       focusRow(row);
     }
