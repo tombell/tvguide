@@ -60,7 +60,6 @@ export function createPreview(box: HTMLElement, cover: HTMLElement, onState: () 
           }
           original = current = id;
           playing = true;
-          box.classList.add("shown");
           onState();
           follow();
         },
@@ -80,7 +79,6 @@ export function createPreview(box: HTMLElement, cover: HTMLElement, onState: () 
     const v = video;
     video = null;
     playing = false;
-    box.classList.remove("shown");
     setCover(false);
     if (v) {
       v.pause();
