@@ -9,9 +9,10 @@ import {
 } from "@tvguide/tuner";
 import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
-import { BELL } from "./bell.ts";
 import { drawDetails } from "./details.tsx";
-import { clock, day, escapeHtml, fitWords, timeRange } from "./format.ts";
+import { day, escapeHtml } from "./format.ts";
+import { clearGrid, drawGrid, forgetTitleWidths } from "./grid.tsx";
+import type { GridRow } from "./grid.tsx";
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import { createPreview } from "./preview.ts";
@@ -34,12 +35,10 @@ import {
   indexAt,
   moveHorizontal,
   rowCells,
-  HALF_HOUR,
   windowBounds,
 } from "./timeline.ts";
 import type { Cell, View } from "./timeline.ts";
 
-const CH_W = 320;
 const TICK_MS = 30 * 1000;
 const DIGIT_MS = 1500;
 const SCHEDULE_DELAY_MS = 250;
@@ -48,9 +47,7 @@ const CLOSE_FALLBACK_MS = 3000;
 const LOGO_SAVE_DELAY_MS = 2000;
 const ART_DELAY_MS = 400;
 const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger failed to shrink
-const NOW_TAG_W = { "24": 96, "12": 120 };
 const PREVIEW_FOLLOW_MS = { on: 1000, slow: 3000, off: 0 };
-const BELL_W = 24; // the reminder bell before a cell's title, with its gap
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const GAP_LABEL = { loaded: "No information", failed: "Couldn’t load", pending: "Loading…" };
@@ -111,41 +108,6 @@ function bringToFront() {
   if (system && system.activate) {
     system.activate();
   }
-}
-
-const CELL_INSET = 33; // a cell's left border and padding on both sides
-const TITLE_FONT_PX = { normal: 26, large: 30 }; // .cell .title in style.css
-const TIME_FONT_PX = { normal: 19, large: 22 }; // .cell .time
-let titleCanvas: CanvasRenderingContext2D | null = null;
-let titlePx = 0;
-let fitted = new Map<string, string>();
-
-function fitTitle(text: string, max: number, px: number): string {
-  const key = px + "|" + max + "|" + text;
-  let out = fitted.get(key);
-  if (out === undefined) {
-    if (!titleCanvas) {
-      titleCanvas = document.createElement("canvas").getContext("2d");
-      titlePx = 0;
-    }
-    if (titleCanvas && titlePx !== px) {
-      titlePx = px;
-      titleCanvas.font = px + "px " + getComputedStyle(document.body).fontFamily;
-    }
-    const ctx = titleCanvas;
-    out = ctx ? fitWords(text, max, (s) => ctx.measureText(s).width) : text;
-    if (fitted.size > 5000) {
-      fitted = new Map();
-    }
-    fitted.set(key, out);
-  }
-  return out;
-}
-
-// Measurements taken with a fallback font are wrong once Golos Text arrives.
-function forgetTitleWidths() {
-  fitted = new Map();
-  titleCanvas = null;
 }
 
 /** The number a row shows: an HD channel standing in for an SD one shows the SD one's. */
@@ -376,112 +338,37 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
     const t = nowS();
     catchUp(t);
     const list = channels();
-    const ws = view.ws;
-    const we = ws + lay.span;
-    const h12 = settings.clock === "12";
-    const titlePx = TITLE_FONT_PX[settings.text];
-    const timeCharW = 0.6 * TIME_FONT_PX[settings.text]; // IBM Plex Mono is 0.6 em wide
-    let html = "";
+    const rows: Array<GridRow> = [];
     for (let r = top; r < Math.min(list.length, top + lay.rows); r++) {
       const c = list[r];
       const cells = cellsOf(c, t);
-      const fi = r === row ? indexAt(cells, view.anchor) : -1;
-      html +=
-        '<div class="row' +
-        (r === row ? " current" : "") +
-        '" style="top:' +
-        (r - top) * lay.rowH +
-        'px">';
-      const logo = c.logo && settings.channelColumn === "logo" ? logos[c.logo] : false;
-      const label = logo
-        ? '<img class="logo" src="' + logo + '" alt="">'
-        : logo === undefined
-          ? '<span class="logo"></span>'
-          : '<span class="name">' + escapeHtml(c.name) + "</span>";
-      html +=
-        '<div class="ch"><span class="num">' + escapeHtml(number(c)) + "</span>" + label + "</div>";
-      html += '<div class="tl">';
-      for (let i = 0; i < cells.length; i++) {
-        const x = cells[i];
-        if (x.end <= ws || x.start >= we) {
-          continue;
-        }
-        const left = Math.round((Math.max(x.start, ws) - ws) * lay.pps);
-        const width = Math.round((Math.min(x.end, we) - Math.max(x.start, ws)) * lay.pps);
-        if (width < 2) {
-          continue;
-        }
-        const bell = reminded(x.p);
-        const cls =
-          "cell" +
-          (x.p ? "" : " gap") +
-          (x.p && x.start <= t && x.end > t ? " live" : "") +
-          (i === fi ? " focus" : "") +
-          (x.start < ws ? " cut" : "");
-        const title =
-          (bell ? BELL : "") +
-          escapeHtml(
-            fitTitle(
-              x.p ? x.p.title : GAP_LABEL[tuner.scheduleState(c.id)],
-              width - CELL_INSET - (bell ? BELL_W : 0),
-              titlePx,
-            ),
-          );
-        const range = x.p ? timeRange(x.start, x.end, h12) : "";
-        const time =
-          range && width > CELL_INSET + range.length * timeCharW
-            ? '<span class="time">' + range + "</span>"
-            : "";
-        const elapsed =
-          x.p && x.start <= t && x.end > t
-            ? '<i class="elapsed" style="width:' +
-              Math.round((t - Math.max(x.start, ws)) * lay.pps) +
-              'px"></i>'
-            : "";
-        html +=
-          '<div class="' +
-          cls +
-          '" style="left:' +
-          left +
-          "px;width:" +
-          width +
-          'px"><span class="title">' +
-          title +
-          "</span>" +
-          time +
-          elapsed +
-          "</div>";
-      }
-      html += "</div></div>";
+      rows.push({
+        channel: c,
+        number: number(c),
+        cells,
+        focus: r === row ? indexAt(cells, view.anchor) : -1,
+        gapLabel: GAP_LABEL[tuner.scheduleState(c.id)],
+        logo: c.logo && settings.channelColumn === "logo" ? logos[c.logo] : false,
+      });
     }
-    if (t >= ws && t < we) {
-      html +=
-        '<div class="now" style="left:' +
-        (CH_W + 8 + Math.round((t - ws) * lay.pps)) +
-        "px;height:" +
-        Math.min(lay.rows, list.length) * lay.rowH +
-        'px"></div>';
-    }
-    els.grid.innerHTML = html;
-
-    const x = (s: number) => CH_W + 8 + Math.round((s - ws) * lay.pps);
-    const showNow = t >= ws && t < we;
-    let ruler =
-      '<span class="day">' +
-      day(Math.max(ws, view.anchor), t) +
-      (group ? '<span class="list">' + escapeHtml(groupName(group)) + "</span>" : "") +
-      "</span>";
-    for (let s = ws; s < we; s += HALF_HOUR) {
-      const tagW = NOW_TAG_W[settings.clock];
-      if (showNow && x(s) > x(t) - tagW && x(s) < x(t) + tagW) {
-        continue;
-      }
-      ruler += '<span class="mark" style="left:' + x(s) + 'px">' + clock(s, h12) + "</span>";
-    }
-    if (showNow) {
-      ruler += '<span class="now-tag" style="left:' + x(t) + 'px">' + clock(t, h12) + "</span>";
-    }
-    els.ruler.innerHTML = ruler;
+    drawGrid(
+      els.grid,
+      els.ruler,
+      {
+        rows,
+        current: row - top,
+        rowH: lay.rowH,
+        nowHeight: Math.min(lay.rows, list.length) * lay.rowH,
+        ws: view.ws,
+        span: lay.span,
+        pps: lay.pps,
+        now: t,
+        settings,
+        day: day(Math.max(view.ws, view.anchor), t),
+        group: group ? groupName(group) : "",
+      },
+      reminded,
+    );
 
     renderDetails(t);
     labelFavourites();
@@ -626,9 +513,8 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       busy = false;
       mode = "error";
       const [title, body] = err ? errorText(err) : ["No channels found", ""];
-      els.grid.innerHTML = "";
+      clearGrid(els.grid, els.ruler);
       drawDetails(els.details, null);
-      els.ruler.innerHTML = "";
       showMessage(title, body, "OK  Try again     Back  Exit");
       renderStatus();
       return;
