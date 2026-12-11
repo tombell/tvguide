@@ -9,7 +9,9 @@ import {
 } from "@tvguide/tuner";
 import type { Channel, Programme, Tuner, TunerError, WatchedChannel } from "@tvguide/tuner";
 
-import { clock, day, duration, escapeHtml, fitWords, status, timeRange } from "./format.ts";
+import { BELL } from "./bell.ts";
+import { drawDetails } from "./details.tsx";
+import { clock, day, escapeHtml, fitWords, timeRange } from "./format.ts";
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import { createPreview } from "./preview.ts";
@@ -49,8 +51,6 @@ const LOGO_MAX_SAVED = 20_000; // a shrunk logo is a few KB; anything bigger fai
 const NOW_TAG_W = { "24": 96, "12": 120 };
 const PREVIEW_FOLLOW_MS = { on: 1000, slow: 3000, off: 0 };
 const BELL_W = 24; // the reminder bell before a cell's title, with its gap
-const BELL =
-  '<svg class="bell" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a1 1 0 0 1 1 1v.6a4.5 4.5 0 0 1 3.5 4.4v3l1.2 1.7a.5.5 0 0 1-.4.8H2.7a.5.5 0 0 1-.4-.8l1.2-1.7v-3A4.5 4.5 0 0 1 7 3.1v-.6a1 1 0 0 1 1-1zM6.3 14h3.4a1.7 1.7 0 0 1-3.4 0z"/></svg>';
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const GAP_LABEL = { loaded: "No information", failed: "Couldn’t load", pending: "Loading…" };
@@ -570,75 +570,18 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       remindLabel.textContent = f && reminded(f.cell.p) ? "Remove reminder" : "Set reminder";
     }
     showArt(!preview.active() && f && f.cell.p && f.cell.p.img ? f.cell.p.img : "");
-    if (!f) {
-      els.details.innerHTML = "";
-      return;
-    }
-    const { c, cell } = f;
-    const chan =
-      (number(c) ? '<span class="d-num">' + escapeHtml(number(c)) + "</span>" : "") +
-      '<span class="d-ch">' +
-      escapeHtml(c.name) +
-      "</span>";
-    if (!cell.p) {
-      els.details.innerHTML =
-        '<div class="d-meta">' +
-        chan +
-        '</div><h1 class="d-title muted">No programme information</h1>' +
-        '<p class="d-desc">' +
-        GAP_TEXT[tuner.scheduleState(c.id)] +
-        " Press OK to watch this channel.</p>";
-      return;
-    }
-    const p = cell.p;
-    const when =
-      "<span>" +
-      day(p.start, t) +
-      '</span><span class="d-when">' +
-      timeRange(p.start, p.end, settings.clock === "12") +
-      "</span><span>" +
-      duration(p.end - p.start) +
-      "</span>";
-    const episode = [p.sub, p.ep].filter(Boolean).join(" · ");
-    const live = p.start <= t && p.end > t;
-    const progress = live
-      ? '<span class="d-bar"><i style="width:' +
-        Math.round(((t - p.start) / (p.end - p.start)) * 100) +
-        '%"></i></span>'
-      : "";
-    els.details.innerHTML =
-      '<div class="d-meta">' +
-      chan +
-      when +
-      '<span class="d-status' +
-      (live ? " live" : "") +
-      '">' +
-      escapeHtml(status(p.start, p.end, t, settings.clock === "12")) +
-      "</span>" +
-      progress +
-      (reminded(p) ? '<span class="d-remind">' + BELL + "Reminder set</span>" : "") +
-      (p.genre ? "<span>" + escapeHtml(p.genre) + "</span>" : "") +
-      (p.access
-        ? "<span>" +
-          p.access
-            .split(" ")
-            .map((a) => '<b class="d-access">' + escapeHtml(a) + "</b>")
-            .join("") +
-          "</span>"
-        : "") +
-      "</div>" +
-      '<h1 class="d-title">' +
-      '<span class="d-name">' +
-      escapeHtml(p.title) +
-      "</span>" +
-      (episode ? '<span class="d-sub">' + escapeHtml(episode) + "</span>" : "") +
-      "</h1>" +
-      (p.desc || p.guide
-        ? '<p class="d-desc">' +
-          (p.guide ? '<span class="d-guide">' + escapeHtml(p.guide) + "</span> " : "") +
-          escapeHtml(p.desc) +
-          "</p>"
-        : "");
+    drawDetails(
+      els.details,
+      f && {
+        channel: f.c,
+        number: number(f.c),
+        programme: f.cell.p,
+        gapText: GAP_TEXT[tuner.scheduleState(f.c.id)],
+        reminded: reminded(f.cell.p),
+        now: t,
+        hour12: settings.clock === "12",
+      },
+    );
   }
 
   function renderStatus() {
@@ -684,7 +627,7 @@ export function createGuide(root: HTMLElement, tuner: Tuner) {
       mode = "error";
       const [title, body] = err ? errorText(err) : ["No channels found", ""];
       els.grid.innerHTML = "";
-      els.details.innerHTML = "";
+      drawDetails(els.details, null);
       els.ruler.innerHTML = "";
       showMessage(title, body, "OK  Try again     Back  Exit");
       renderStatus();
