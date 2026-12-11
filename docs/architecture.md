@@ -5,9 +5,11 @@ services and hands playback to LG's Live TV app.
 
 ```
 apps/tvguide (web app, one classic script)
-  guide.ts      grid, details panel, keys, lifecycle
+  guide.ts      state, keys, data loading, lifecycle
+  grid.tsx      the grid and time ruler (Preact)
+  details.tsx   the details panel (Preact)
   settings.ts   saved settings and the grid geometry they give
-  settings-screen.ts  the settings panel (blue key)
+  settings-screen.tsx  the settings panel (blue key, Preact)
   timeline.ts   time window and focus movement (pure)
   store.ts      snapshot in localStorage for an instant start
         │
@@ -50,8 +52,10 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
   and reading LG's channel logo files. The Homebrew
   Channel's exec service (already used by Hearth) does that, so there's no service to install, start or remove.
   See [root-bridge.md](root-bridge.md).
-- **No framework.** Plain TypeScript and DOM keep the script about 17 KB and startup cheap on TV hardware. Bundled
-  fonts add about 92 KB.
+- **Preact for the views.** The grid, ruler, details panel and settings panel are Preact components. `guide.ts` keeps
+  the state and passes it down; there are no hooks or component state. Preact adds about 11 KB to a script of about
+  50 KB (20 KB gzipped). Bundled fonts add about 92 KB. Preact is pinned to 10.x: 11.x calls `queueMicrotask`, which
+  Chromium 53 doesn't have.
 - **esbuild, one classic script.** webOS 4 (Chromium 53) has no module scripts, CSS grid or flex `gap`. esbuild
   bundles to an IIFE targeting `chrome53`, which also lowers `async`/`await`, `?.` and `??`.
 - **webOS 4 and newer only.** webOS 3 (Chromium 38) would need a separate ES5 build. Hearth's legacy loader shows how,
