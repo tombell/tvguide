@@ -1,7 +1,32 @@
-import { escapeHtml } from "./format.ts";
+import { render } from "preact";
+
 import { KEY } from "./keys.ts";
 import { label, SETTINGS, step } from "./settings.ts";
 import type { Settings } from "./settings.ts";
+
+function SettingsPanel({ settings, focus }: { settings: Settings; focus: number }) {
+  return (
+    <>
+      <h2 className="s-head">Settings</h2>
+      {SETTINGS.map((d, i) => {
+        const on = i === focus;
+        return (
+          <div className={on ? "s-row focus" : "s-row"} key={d.key}>
+            <span className="s-name">{d.label}</span>
+            <span className="s-value">
+              {on && <i className="s-arrow">‹</i>}
+              {label(settings, d)}
+              {on && <i className="s-arrow">›</i>}
+            </span>
+          </div>
+        );
+      })}
+      <p className="s-hint">
+        <b>▲▼</b>Choose<b>◀▶</b>Change<b>Back</b>Close
+      </p>
+    </>
+  );
+}
 
 /**
  * The settings panel over the right of the grid, so each change shows in the guide beside it at once.
@@ -15,25 +40,7 @@ export function createSettingsScreen(
   let open = false;
   let focus = 0;
 
-  function render() {
-    const s = current();
-    let html = '<h2 class="s-head">Settings</h2>';
-    SETTINGS.forEach((d, i) => {
-      const on = i === focus;
-      html +=
-        '<div class="s-row' +
-        (on ? " focus" : "") +
-        '"><span class="s-name">' +
-        escapeHtml(d.label) +
-        '</span><span class="s-value">' +
-        (on ? '<i class="s-arrow">‹</i>' : "") +
-        escapeHtml(label(s, d)) +
-        (on ? '<i class="s-arrow">›</i>' : "") +
-        "</span></div>";
-    });
-    html += '<p class="s-hint"><b>▲▼</b>Choose<b>◀▶</b>Change<b>Back</b>Close</p>';
-    el.innerHTML = html;
-  }
+  const draw = () => render(<SettingsPanel settings={current()} focus={focus} />, el);
 
   function close() {
     open = false;
@@ -45,7 +52,7 @@ export function createSettingsScreen(
     open() {
       open = true;
       el.hidden = false;
-      render();
+      draw();
     },
     close,
     /** Handles a key while the panel is open. Keys it has no use for do nothing. */
@@ -69,7 +76,7 @@ export function createSettingsScreen(
         default:
           return;
       }
-      render();
+      draw();
     },
   };
 }
