@@ -1,7 +1,7 @@
 # Guide UI
 
-Code: `apps/tvguide/src/guide.ts` (screen and keys), `timeline.ts` (time model), `settings.ts` and
-`settings-screen.ts` (settings), `format.ts`, `style.css`.
+Code: `apps/tvguide/src/guide.ts` (state and keys), `grid.tsx` and `details.tsx` (views), `timeline.ts` (time model),
+`settings.ts` and `settings-screen.tsx` (settings), `format.ts`, `style.css`.
 
 ## Layout
 
@@ -114,8 +114,10 @@ to the defaults, and the old `tvguide-all-channels` choice is carried over once.
 
 ## Rendering
 
-Only the rows on screen exist. Every change redraws them, the ruler and the details panel from the data as one
-HTML string (a few dozen elements), so there's no per-element state to keep in step. Values are HTML-escaped.
+Only the rows on screen exist. Every change redraws them, the ruler and the details panel from the data, so there's no
+per-element state to keep in step. They're Preact components, so a redraw changes only what differs on screen: rows
+are matched by channel and cells by start time, and moving focus usually changes a class or two. The full-screen
+error message is still an HTML string, with its values HTML-escaped.
 
 ## Lifecycle
 
