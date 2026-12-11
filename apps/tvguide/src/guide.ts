@@ -13,7 +13,7 @@ import { clock, day, duration, escapeHtml, fitWords, status, timeRange } from ".
 import { KEY, digit } from "./keys.ts";
 import { shrinkLogo } from "./logo.ts";
 import { createPreview } from "./preview.ts";
-import { createSettingsScreen } from "./settings-screen.ts";
+import { createSettingsScreen } from "./settings-screen.tsx";
 import { layout, loadSettings, saveSettings } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 import {

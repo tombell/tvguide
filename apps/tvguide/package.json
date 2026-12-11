@@ -13,7 +13,8 @@
   "dependencies": {
     "@fontsource/golos-text": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@tvguide/tuner": "workspace:*"
+    "@tvguide/tuner": "workspace:*",
+    "preact": "10.29.5"
   },
   "devDependencies": {
     "@webos-tools/cli": "^3.2.6",
