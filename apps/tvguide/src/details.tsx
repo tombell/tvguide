@@ -1,7 +1,7 @@
 import type { Channel, Programme } from "@tvguide/tuner";
 import { render } from "preact";
 
-import { BELL_PATH } from "./bell.ts";
+import { Bell } from "./bell.tsx";
 import { day, duration, status, timeRange } from "./format.ts";
 
 export interface DetailsProps {
@@ -15,14 +15,6 @@ export interface DetailsProps {
   reminded: boolean;
   now: number;
   hour12: boolean;
-}
-
-function Bell() {
-  return (
-    <svg className="bell" viewBox="0 0 16 16" aria-hidden="true">
-      <path d={BELL_PATH} />
-    </svg>
-  );
 }
 
 function Details({ channel, number, programme: p, gapText, reminded, now, hour12 }: DetailsProps) {
