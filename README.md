@@ -4,7 +4,7 @@
 
 # TV Guide
 
-TV Guide is a programme guide for the built-in aerial and cable tuner on rooted LG TVs running webOS 4 or newer. It launches from [Hearth](https://github.com/rudra-avatar/Hearth), reads the same channel list and programme data as LG's own guide, and tunes LG Live TV to the selected channel when you press OK.
+TV Guide is a programme guide for the built-in aerial and cable tuner on rooted LG webOS TVs. It launches from [Hearth](https://github.com/rudra-avatar/Hearth), reads the same channel list and programme data as LG's own guide, and tunes LG Live TV to the selected channel when you press OK.
 
 The webOS app ID is `dev.tombell.tvguide`. Engineering details are in [docs/](docs/README.md).
 
@@ -17,7 +17,7 @@ The webOS app ID is `dev.tombell.tvguide`. Engineering details are in [docs/](do
 
 ## Requirements
 
-- A rooted LG TV running webOS 4 or newer with the Homebrew Channel installed. LG's guide database only accepts requests from LG's own guide service, so TV Guide queries it through the Homebrew Channel's root exec. You do not need CleanYourTV.
+- A rooted LG TV with the Homebrew Channel installed. TV Guide is tested on webOS 11; older versions aren't supported. LG's guide database only accepts requests from LG's own guide service, so TV Guide queries it through the Homebrew Channel's root exec. You do not need CleanYourTV.
 - Channels tuned in the TV's settings.
 
 ## Build

@@ -56,10 +56,10 @@ start doesn't rewrite it. Entries that don't look like programme lists are dropp
   the state and passes it down; there are no hooks or component state. Preact adds about 11 KB to a script of about
   50 KB (20 KB gzipped). Bundled fonts add about 92 KB. Preact is pinned to 10.x: 11.x calls `queueMicrotask`, which
   Chromium 53 doesn't have.
-- **esbuild, one classic script.** webOS 4 (Chromium 53) has no module scripts, CSS grid or flex `gap`. esbuild
-  bundles to an IIFE targeting `chrome53`, which also lowers `async`/`await`, `?.` and `??`.
-- **webOS 4 and newer only.** webOS 3 (Chromium 38) would need a separate ES5 build. Hearth's legacy loader shows how,
-  if it's ever wanted.
+- **Tested on webOS 11 only.** Older webOS versions aren't supported.
+- **esbuild, one classic script.** The build still targets Chromium 53, from when webOS 4 was supported: no module
+  scripts, CSS grid or flex `gap`. esbuild bundles to an IIFE targeting `chrome53`, which also lowers
+  `async`/`await`, `?.` and `??`. It hasn't been run on webOS 4 since the move to Preact.
 - **Hearth is untouched.** Hearth lists installed apps through `listLaunchPoints`, and its _Reassign remote buttons_
   can already send the Guide button (`Key_webOS_TVGuide`) to any app.
 
